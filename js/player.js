@@ -25,7 +25,7 @@ export function play(w,onDone,o={}){
  const close=()=>{stop();root.innerHTML='';document.getElementById('view').focus()};
  function finish(){stop();const t=Math.round(total/1000);say(o.cool?'All done':'Workout complete');let eff=0;
   const rec=o.timed&&!skipped&&o.best&&t>=60&&t<o.best;
-  root.innerHTML=`<div class="player rest" role="dialog" aria-modal="true" aria-label="${esc(w.name)} done"><div class="mid"><h2>${o.cool?'Nicely done':esc(w.name)+' done'}</h2>${o.cool?'':skipped?'<p class="q">No time saved, because you skipped part of it.</p>':`<div class="clock">${fmt(t)}</div>`}
+  root.innerHTML=`<div class="player rest" role="dialog" aria-modal="true" aria-label="${esc(w.name)} done"><div class="mid"><h2>${o.cool?'Nicely done':esc(w.name)+' done'}</h2>${o.cool?'':skipped?`<p class="q">${capped?'20 minutes, done.':o.kind==='hi'?'':'No time saved, because you skipped part of it.'}</p>`:`<div class="clock">${fmt(t)}</div>`}
   ${rec?`<p class="q">Your best yet, by ${o.best-t} second${o.best-t===1?'':'s'}</p>`:o.timed&&!skipped&&o.best?`<p class="q">Your best is ${fmt(o.best)}</p>`:''}
   ${o.cool?'':`<p class="cue">How hard was that?</p><div class="eff" role="radiogroup" aria-label="How hard was it">${['Easy','About right','Tough'].map((l,k)=>`<button role="radio" aria-checked="false" data-e="${k+1}">${l}</button>`).join('')}</div>${o.kind==='abs'?'':'<p class="cue">Have your post-workout shake within 30 minutes.</p>'}`}</div>
   <div class="ctl" style="flex-direction:column"><button class="btn" data-a="ok">${o.cool?'Finish':'Save and cool down'}</button>${o.cool?'':'<button class="plain" data-a="only">Save without cooling down</button>'}</div></div>`;
@@ -43,8 +43,10 @@ export function play(w,onDone,o={}){
   root.querySelector('[data-a=p]').onclick=()=>{if(!s.secs&&run)return go(i+1);run=!run;last=performance.now();label()};label();paint()}
  const label=()=>{const b=root.querySelector('[data-a=p]');if(b)b.textContent=!run?'Resume':steps[i].secs?'Pause':i===steps.length-1?'Finish':'Done, next'};
  const paint=()=>{const c=root.querySelector('.clock');if(c)c.textContent=steps[i].secs?(steps[i].secs>99?fmt(Math.ceil(left/1000)):Math.ceil(left/1000)):fmt(total/1000)};
+ // Past the day's limit, offer a clean stop
+ let capped=false;const limit=()=>{capped=true;run=false;beep(1320,350);say('That’s your twenty minutes.');const b=document.createElement('div');b.className='cap';b.innerHTML='<p>That’s your 20 minutes. Good work.</p><button class="btn" data-a="cs">Finish here</button><button class="plain" data-a="cc">Carry on</button>';root.querySelector('.player').append(b);b.querySelector('[data-a=cs]').onclick=()=>{skipped=true;finish()};b.querySelector('[data-a=cc]').onclick=()=>{b.remove();run=true;last=performance.now();label()}};
  function tick(){if(ended)return;const now=performance.now();let dt=now-last;last=now;
-  if(run){if(i>main)total+=dt;if(steps[i].secs){left-=dt;const s=Math.ceil(left/1000);if(s<=3&&s>0&&s!==said){said=s;beep()}
+  if(run){if(i>main)total+=dt;if(o.cap&&!capped&&total>=o.cap*1000){limit();raf=requestAnimationFrame(tick);return}if(steps[i].secs){left-=dt;const s=Math.ceil(left/1000);if(s<=3&&s>0&&s!==said){said=s;beep()}
    if(left<=0){beep(1320,350);const o=-left;go(i+1);if(!ended)left-=steps[i].secs?Math.min(o,left-1):0}}paint()}
   if(!ended)raf=requestAnimationFrame(tick)}
  draw();say('Get ready. '+steps[0].cue);tick()}
