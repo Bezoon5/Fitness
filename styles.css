@@ -207,3 +207,4 @@ label[hidden]{display:none!important}
 .aim{display:block;width:100%;margin-top:16px;padding:16px;border-radius:var(--r2);background:var(--panel)}.aim .bar{display:block;height:12px;border-radius:var(--rp);background:var(--tint);overflow:hidden;margin:12px 0 8px}.aim .bar i{display:block;height:100%;background:var(--leaf)}
 .runclock{font:italic 700 min(26vw,120px)/1 "Instrument Sans",sans-serif;font-stretch:75%;text-align:center;margin:48px 0 16px;font-variant-numeric:tabular-nums}
 .cap{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:center;gap:16px;padding:24px;background:var(--heart);text-align:center;font-size:var(--t5);font-weight:600}
+.kindrow{padding:16px 0 8px;border-bottom:1px solid var(--line)}.kindrow .seg{margin:8px 0}
