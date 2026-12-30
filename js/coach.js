@@ -62,6 +62,24 @@ const it=(n,secs)=>({n,q:'',secs});
 export const WARM={items:[it('Standing Marches',30),it('Arm Circles',30),it('Hip Circles',30),it('Leg Swings',30),it('Half Squats',30),it('Torso Turns',30),it('Step Jacks',30),it('Easy Jog on the Spot',30)]};
 export const COOL={name:'Cool-down',mode:'interval',items:[it('Slow Walk on the Spot',60),it('Thigh Stretch, left',30),it('Thigh Stretch, right',30),it('Hamstring Stretch, left',30),it('Hamstring Stretch, right',30),it('Calf Stretch, left',30),it('Calf Stretch, right',30),it('Chest Stretch',30),it('Child’s Pose',45)]};
 
+// Five easy minutes for a flat day. Doesn't count as a session.
+export const FIVE={name:'Five easy minutes',mode:'interval',items:[it('Standing Marches',40),it('Arm Circles',30),it('Step Jacks',40),it('Half Squats',30),it('Shadow Uppercuts',40),it('Standing Marches',40),it('Torso Turns',30),it('Side Steps',50)]};
+
+// ---- Planning around busy days
+// Rough effort: things to get out, steps to follow, and any time the steps mention
+export const effort=r=>r.ingredients.filter(i=>i.t).length*1.5+r.steps.length*2+r.steps.flatMap(timers).reduce((n,t)=>n+t.secs/60,0)+(ahead(r)?30:0);
+// modes: {day: 'busy' | 'out'}. was: the modes last time, so only days that changed are touched. Never touches ticked, skipped or past slots.
+export function planWeek(S,pack,a,b,was={},rnd=Math.random){
+ const slots=P.SLOTS[S.style],M=slots.map((t,i)=>t==='meal'?i:-1).filter(i=>i>=0),ev=M.at(-1),by=id=>pack.recipes.find(r=>r.id===id),rc=[];
+ for(let d=Math.max(1,a-7);d<=b;d++)rc.push(...(S.plan[d]||[]).filter(Boolean));
+ for(let d=a;d<=b;d++){const p=slots.map((_,i)=>S.plan[d]?.[i]||null),l=S.log[d]?.m||[],mode=S.busy[d],ch=mode!==was[d],wd=P.dateOf(S.start,d).getDay(),free=i=>!l[i]&&p[i]!=='skip',own=i=>S.goto?.[i]?.days.includes(wd);
+  if(ch){if(was[d]==='out'&&p[ev]==='out'&&free(ev))p[ev]=null;if(mode==='out'&&free(ev))p[ev]='out';if(mode==='busy')M.forEach(i=>{if(free(i)&&!own(i))p[i]=null})}
+  if(mode==='busy'){const prev=by(S.plan[d-1]?.[ev]),left=prev&&prev.n>1&&P.usable(prev,d,S,pack);
+   [...M].reverse().forEach(i=>{if(p[i]||own(i)||(i===M[0]&&left))return;const bread=p.some(id=>by(id)?.bread);
+    const c=pack.recipes.filter(r=>r.type==='meal'&&P.usable(r,d,S,pack)&&!P.skips(r,S.skip)&&!(S.fav?.[r.id]<0)&&!p.includes(r.id)&&!(bread&&r.bread)).sort((x,y)=>rc.filter(q=>q===x.id).length-rc.filter(q=>q===y.id).length||effort(x)-effort(y)).slice(0,8);
+    if(c.length){p[i]=c[Math.floor(rnd()*c.length)].id;rc.push(p[i])}})}
+  S.plan[d]=P.fillDay(d,p,S,pack,rc,rnd)}}
+
 // ---- Your own recipes
 const FISH=/salmon|tuna|cod\b|prawn|fish|haddock|mackerel|sardine|sea bass|trout|crab|mussel/i,MEAT=/chicken|turkey|beef|pork|lamb|\bham\b|bacon|steak|mince|sausage|ostrich/i,BREAD=/\bwrap|tortilla|pitta|flatbread/i;
 export const slug=t=>'my-'+t.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');

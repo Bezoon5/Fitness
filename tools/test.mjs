@@ -34,6 +34,14 @@ assert.deepEqual(C.timers('Bake for 15-20 minutes, then rest for 5 minutes at 18
  assert.equal(P.shopping(1,1,S,pack,L({},['kitchen roll','Kitchen roll'])).flatMap(g=>g[1]).length,1);
  const all=P.shopping(1,1,S,pack,L(Object.fromEntries(pack.recipes.map(r=>[r.id,1])))).flatMap(g=>g[1]);assert.equal(new Set(all.map(e=>e.k)).size,all.length);console.log('every recipe at once:',all.length,'lines;',all.filter(e=>(e.qty.match(/\+/g)||[]).length>1).map(e=>e.t+': '+e.qty).join(' | '));
  const tx=P.listText(P.shopping(1,1,S,pack,L({'chicken-katsu':1})),true);assert.ok(tx.startsWith('*Shopping list*\n\n*Fruit and veg*\n- '))}
+// planning around busy days
+{for(let run=0;run<30;run++){const S={style:'full',skip:'',water:4,start:'2027-01-04',log:{2:{m:[0,0,1,0,0,0]}},fav:{},plan:{2:[null,null,'chicken-katsu',null,null,'skip'],3:[null,null,null,null,'thai-sea-bass',null]},goto:{},busy:{2:'busy',3:'out',4:'busy'}};
+ C.planWeek(S,pack,1,7,{});assert.equal(S.plan[2][2],'chicken-katsu');assert.equal(S.plan[2][5],'skip');assert.equal(S.plan[3][4],'out');for(let d=1;d<=7;d++){assert.equal(S.plan[d].length,6);assert.ok(S.plan[d].every(Boolean),'day '+d)}
+ const M=pack.recipes.filter(r=>r.type==='meal'&&P.allowed(r,4,pack)).map(C.effort).sort((a,b)=>a-b),mid=M[M.length>>1];for(const i of[3,4])assert.ok(C.effort(by[S.plan[4][i]])<=mid,S.plan[4][i]);
+ for(const d of[1,2,4,5,6,7])assert.ok(S.plan[d].filter(id=>by[id]?.bread).length<=1);
+ const keep=JSON.stringify(S.plan);C.planWeek(S,pack,1,7,{...S.busy});assert.equal(JSON.stringify(S.plan),keep);S.busy={2:'busy',4:'busy'};C.planWeek(S,pack,1,7,{2:'busy',3:'out',4:'busy'});assert.ok(S.plan[3][4]&&S.plan[3][4]!=='out')}
+ for(const x of C.FIVE.items)assert.ok(MOVES[x.n],x.n);assert.equal(C.FIVE.items.reduce((n,x)=>n+x.secs,0),300)}
+{const{spread,timeline}=await import('../js/film.js').catch(()=>({}));if(spread){const D=Array.from({length:76},(_,i)=>i+1),s=spread(D);assert.equal(s.length,24);assert.equal(s[0],1);assert.equal(s.at(-1),76);assert.equal(new Set(s).size,24);assert.deepEqual(spread([5,12]),[5,12]);assert.ok(timeline(24).total<22);console.log('film',timeline(2).total.toFixed(1),'to',timeline(24).total.toFixed(1),'seconds')}else assert.fail('film.js')}
 // pauses: dates move, days map back, calendar splits
 P.setPauses([{day:10,n:3}]);const st='2027-01-04';assert.equal(+P.dateOf(st,9),+new Date(2027,0,12));assert.equal(+P.dateOf(st,10),+new Date(2027,0,16));
 for(let d=1;d<=76;d++)assert.equal(P.dayOf(st,P.dateOf(st,d)),d);assert.equal(P.dayOf(st,new Date(2027,0,13)),10);assert.equal(P.pauseLeft(st,new Date(2027,0,13)),3);assert.equal(P.pauseLeft(st,new Date(2027,0,15)),1);assert.equal(P.pauseLeft(st,new Date(2027,0,16)),0);
