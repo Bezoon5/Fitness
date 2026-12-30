@@ -43,7 +43,7 @@ export function nextRun(tr,o,now=new Date()){const P=paces(o.t10,o.goal),mid=(P.
  if(last?.e===3)return mk('easy','Easy run',Math.max(4,Math.min(kmOf(last,mid)*.8,o.max)),'Shorter this time, because the last one was tough.',easy);
  if(c===1){const g=Math.min(7,3+Math.floor(n/4));return mk('goal','Goal pace run',g+3,'Teaches your legs the speed you’re aiming for.',km=>{const G=Math.max(2,km-3);return[{km:Math.min(2,km-G),p:mid,t:'Easy',s:E},{km:G,p:P.goal,t:'Goal pace',s:`${say(P.goal)} a km`},{km:Math.max(0,km-G-2),p:mid,t:'Easy',s:E}].filter(x=>x.km>0)})}
  if(c===2)return mk('long','Long run',o.max,'Builds your staying power. Slow is the point.',easy);
- if(c===3)return n%8===7&&cap>=5&&o.max>=5?mk('test','5km test',5,'Run it as fast as you can hold. Redline updates your 10km estimate from it.',km=>[{km,p:P.five,t:'Fast but even',s:`about ${say(P.five)} a km`}]):mk('light','Light run',5,'A lighter week, so your legs catch up.',easy);
+ if(c===3)return n%8===7&&cap>=5&&o.max>=5?mk('test','5km test',5,'Run it as fast as you can hold. The app updates your 10km estimate from it.',km=>[{km,p:P.five,t:'Fast but even',s:`about ${say(P.five)} a km`}]):mk('light','Light run',5,'A lighter week, so your legs catch up.',easy);
  return mk('easy','Easy run',Math.max(5,o.max-2),'Most of your running should feel like this.',easy)}
 // Twenty minutes of one-minute bursts
 export const speed=()=>({id:'speed',name:'Speed run',mode:'interval',items:[{n:'Jog',q:'',secs:240},...Array.from({length:6},()=>[{n:'Run fast',q:'',secs:60},{n:'Jog',q:'',secs:60}]).flat(),{n:'Jog',q:'',secs:240}]});

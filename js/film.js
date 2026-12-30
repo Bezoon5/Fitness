@@ -1,5 +1,6 @@
 // Turns progress photos into a short film on the phone. Nothing is uploaded.
-const W=1080,H=1920,MAX=24,INK='#121a21',SOFT='#4d5b66',RED='#cf1230',TEAL='#0a5f80',BG='#eceff2';
+import {paintLogo,paintStripe} from './brand.js';
+const W=1080,H=1920,MAX=24,INK='#0f2a47',SOFT='#2f4a66',RED='#c8420a',TEAL='#12568f',BG='#a8d4e8';
 const TYPES=['video/mp4;codecs=avc1.42E01F','video/mp4;codecs=avc1.4D0028','video/mp4','video/webm;codecs=vp9','video/webm'];
 const type=()=>typeof MediaRecorder==='undefined'?null:TYPES.find(t=>MediaRecorder.isTypeSupported?.(t));
 export const canFilm=()=>!!type()&&!!HTMLCanvasElement.prototype.captureStream;
@@ -14,12 +15,12 @@ export async function film(c,photos,on,signal){
  await Promise.all(['italic 700','600'].map(f=>document.fonts.load(f+' 90px "Instrument Sans"'))).catch(()=>{});
  const say=(t,px,py,s,w,col,it='',tight)=>{x.font=`${it} ${w} ${s}px "Instrument Sans", sans-serif`;try{x.fontStretch=tight?'extra-condensed':'normal'}catch{}x.fillStyle=col;x.textAlign='center';x.fillText(t,px,py)};
  const {S,total}=timeline(P.length),a=P[0],z=P.at(-1);
- const base=()=>{x.globalAlpha=1;x.fillStyle=BG;x.fillRect(0,0,W,H);x.fillStyle=RED;x.fillRect(0,0,W,20)};
+ const base=()=>{x.globalAlpha=1;x.fillStyle=BG;x.fillRect(0,0,W,H);};
  const frame=t=>{const i=Math.max(0,S.findLastIndex(s=>s.t<=t)),s=S[i],q=t-s.t;base();
-  if(s.k==='open'){say('Redline',W/2,900,200,700,INK,'italic',1);say(`Day ${a.d} to day ${z.d}`,W/2,1010,60,600,SOFT);return}
-  if(s.k==='end'){say('Redline',W/2,260,130,700,INK,'italic',1);[[a,40],[z,550]].forEach(([p,px])=>{x.drawImage(p.c,px,480,490,653);say(`Day ${p.d}`,px+245,1240,76,700,p===z?RED:INK,'italic',1)});const n=z.d-a.d;say(`${n} day${n===1?'':'s'} apart`,W/2,1440,60,600,SOFT);return}
+  if(s.k==='open'){paintStripe(x,830,250,W);paintLogo(x,W/2,830,860,'#fff');say(`Day ${a.d} to day ${z.d}`,W/2,1090,60,600,SOFT);return}
+  if(s.k==='end'){paintStripe(x,220,180,W);paintLogo(x,W/2,220,620,'#fff');[[a,40],[z,550]].forEach(([p,px])=>{x.drawImage(p.c,px,480,490,653);say(`Day ${p.d}`,px+245,1240,76,700,p===z?RED:INK,'italic',1)});const n=z.d-a.d;say(`${n} day${n===1?'':'s'} apart`,W/2,1440,60,600,SOFT);return}
   const p=P[s.i],b=P[s.i-1],f=b?Math.min(1,q/.18):1;if(f<1)x.drawImage(b.c,0,230,W,1440);x.globalAlpha=f;x.drawImage(p.c,0,230,W,1440);x.globalAlpha=1;
-  say('Redline',W/2,165,120,700,INK,'italic',1);say(`Day ${p.d}`,W/2,1800,120,700,RED,'italic',1);x.fillStyle='#c2cbd3';x.fillRect(80,1850,W-160,14);x.fillStyle=TEAL;x.fillRect(80,1850,(W-160)*p.d/76,14)};
+  paintStripe(x,115,150,W);paintLogo(x,W/2,115,520,'#fff');say(`Day ${p.d}`,W/2,1800,120,700,RED,'italic',1);x.fillStyle='#e4f1f7';x.fillRect(80,1850,W-160,14);x.fillStyle=TEAL;x.fillRect(80,1850,(W-160)*p.d/76,14)};
  frame(0);const st=c.captureStream(30),ty=type(),r=new MediaRecorder(st,{mimeType:ty,videoBitsPerSecond:8e6}),bits=[];r.ondataavailable=e=>{if(e.data.size)bits.push(e.data)};
  const done=new Promise((ok,no)=>{r.onstop=ok;r.onerror=e=>no(e.error||new Error('record'))});
  const vis=()=>{if(document.visibilityState==='hidden')signal.off='hidden'};document.addEventListener('visibilitychange',vis);

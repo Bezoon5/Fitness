@@ -1,3 +1,4 @@
+// Storage keeps the app's first name, Redline. Changing it would lose everyone's data
 const KEY='redline';
 export const TIMES=['07:30','10:00','12:30','15:30','18:30','21:00'];
 const nextMonday=()=>{const d=new Date();d.setDate(d.getDate()+((8-d.getDay())%7));return iso(d)};
@@ -23,7 +24,7 @@ export const del=(st,k)=>tx(st,'readwrite',o=>o.delete(k));
 export const keys=st=>tx(st,'readonly',o=>o.getAllKeys());
 export async function importPack(file){
  let p;try{p=JSON.parse(await file.text())}catch{throw new Error('That file could not be read. Choose the file ending in .redline.json.')}
- if(p.format!=='redline-pack')throw new Error('That is not an Redline programme file. Choose the file ending in .redline.json.');
+ if(p.format!=='redline-pack')throw new Error('That is not a programme file for this app. Choose the file ending in .redline.json.');
  const imgs=Object.entries(p.images||{});delete p.images;
  const d=await db();
  await new Promise((ok,no)=>{const t=d.transaction(['img','kv'],'readwrite'),o=t.objectStore('img');o.clear();

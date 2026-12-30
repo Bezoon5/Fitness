@@ -23,6 +23,8 @@ assert.equal(pack.abs.length,11);assert.equal(P.absFor(70,pack.abs).set.week,10)
 for(const rope of[true,false])for(const knees of[true,false])for(const w of[...pack.workouts,...pack.abs]){const a=C.adapt(w,{rope,knees});for(const x of a.sets?a.sets.flatMap(s=>s.items):a.items){assert.ok(MOVES[x.n],x.n);if(!rope)assert.ok(!/Rope|Whips|Slams$/.test(x.n)||['Overhead Slams','Side to Side Slams'].includes(x.n),x.n);if(knees)assert.ok(!/^(Burpees|Jump|High Knees|Run|Jog)/.test(x.n),x.n)}}
 for(const x of[...C.WARM.items,...C.COOL.items])assert.ok(MOVES[x.n],x.n);for(const k in LEVELS)assert.ok(MOVES[k],k);
 assert.deepEqual(C.timers('Bake for 15-20 minutes, then rest for 5 minutes at 180°C').map(x=>[x.label,x.secs]),[['15 to 20 min',900],['5 min',300]]);
+// brand
+{const B=await import('../js/brand.js'),L=new Set(Array.from({length:40},(_,i)=>B.quip(i-5)));assert.ok(L.size>=8&&!L.has(undefined));assert.ok(B.logo().includes('FitLife Crisis'))}
 // kinds of movement
 {const T=await import('../js/train.js'),W=[...pack.workouts,...pack.abs,...T.SESS.map(s=>T.session(s.id,1)),T.WARMS,C.WARM,C.FIVE],all=w=>w.sets?w.sets.flatMap(s=>s.items):w.items,Ks=Object.keys(C.KIND);for(const k of Ks)for(const n of[...C.KIND[k][2],...C.KIND[k][3],...Object.values(C.KIND[k][4]||{})])assert.ok(MOVES[n],k+' '+n);
  const named=/squat|thruster/i;for(const n in MOVES)if(named.test(n))assert.ok(C.KIND.squat[2].includes(n),'missing squat '+n);
