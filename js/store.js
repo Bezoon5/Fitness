@@ -2,7 +2,9 @@ const KEY='redline';
 export const TIMES=['07:30','10:00','12:30','15:30','18:30','21:00'];
 const nextMonday=()=>{const d=new Date();d.setDate(d.getDate()+((8-d.getDay())%7));return iso(d)};
 export const iso=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
-const fresh=()=>({v:1,start:nextMonday(),water:4,style:'full',times:[...TIMES],skip:'',anyStage:false,bars:0,fav:{},pauses:[],prep:{},rope:true,knees:false,warm:true,keep:{},goal:{ate:5,w:5,tr:3},on:[1,2,3,4,5],past:[],log:{},plan:{},order:null,shop:{},body:[],
+// A starter recipe of the user's own, theirs to edit or delete
+const OATS={id:'my-protein-overnight-oats',title:'Protein Overnight Oats',type:'snack',n:1,ing:['40g of oats','1 scoop of vanilla protein powder','1 tablespoon of chia seeds','200ml of unsweetened almond milk','Handful of mixed berries'],steps:['Make this the night before. Stir the oats, protein powder and chia seeds together in a jar.','Pour in the almond milk, mix well so there are no lumps, then leave it in the fridge overnight.','In the morning, stir again, loosen with a splash of milk if it’s thick, and top with the berries.']};
+const fresh=()=>({v:1,start:nextMonday(),water:4,style:'full',times:[...TIMES],skip:'',anyStage:false,bars:0,fav:{},pauses:[],prep:{},rope:true,knees:false,warm:true,title:true,goto:{0:{id:OATS.id,days:[1,2,3,4,5,6]}},mine:[{...OATS}],keep:{},goal:{ate:5,w:5,tr:3},on:[1,2,3,4,5],past:[],log:{},plan:{},order:null,shop:{},body:[],
  rem:{meals:false,abs:true,absTime:'07:00',ch:true,chTime:'17:30',chDays:[1,3,5,0],water:false,photo:true,vit:false},alerts:false});
 export let S=fresh();
 try{const x=JSON.parse(localStorage.getItem(KEY));if(x&&x.v){const f=fresh();S={...f,...x,rem:{...f.rem,...x.rem}}}}catch{}
@@ -29,5 +31,6 @@ export async function importPack(file){
   t.objectStore('kv').put(p,'pack');t.oncomplete=ok;t.onerror=t.onabort=()=>no(new Error('Your phone does not have enough free space for the programme file.'))});
  navigator.storage?.persist?.();return p}
 const urls=new Map();
-export async function img(k){if(urls.has(k))return urls.get(k);const b=await get('img',k);if(!b)return null;const u=URL.createObjectURL(new Blob([b],{type:'image/webp'}));urls.set(k,u);return u}
+export async function img(k){if(urls.has(k))return urls.get(k);const b=k.startsWith('my-')?await get('kv','pic:'+k.slice(0,-2)):await get('img',k);if(!b)return null;const u=URL.createObjectURL(new Blob([b],{type:'image/webp'}));urls.set(k,u);return u}
+export const dropUrl=k=>urls.delete(k);
 export const clearUrls=()=>{urls.forEach(u=>URL.revokeObjectURL(u));urls.clear()};

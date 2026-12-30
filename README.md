@@ -20,9 +20,10 @@ The programme file holds the recipes, photos and workouts. **It is deliberately 
 
 ## What it does
 
+- **Title screen**: today, this week and the plan so far at a glance, plus a progress picture to share.
 - **Today**: six meals with times, water, abs, the week's challenge, tonight's prep for tomorrow, and an optional energy, sleep and mood check-in.
 - **Train**: guided timers with a warm-up, cool-down and voice cues, easier and harder versions, no-rope and knee-friendly swaps, and best times to beat.
-- **Food**: a one-tap planner, prep mode, step-by-step cook mode with timers, favourites, eating out, "use what I have", skipping and protein bars.
+- **Food**: a one-tap planner, prep mode, step-by-step cook mode with timers, favourites, go-to meals, your own recipes, eating out, "use what I have", skipping and protein bars.
 - **Shop**: a list built from your plan, merged by product and aisle.
 - **Progress**: streak, weekly reviews, trends, measurements and a before-and-after photo slider.
 - **Life happens**: pause for illness or holidays, or pick up where you left off after missed days.

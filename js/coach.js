@@ -61,3 +61,9 @@ export function adapt(w,S){
 const it=(n,secs)=>({n,q:'',secs});
 export const WARM={items:[it('Standing Marches',30),it('Arm Circles',30),it('Hip Circles',30),it('Leg Swings',30),it('Half Squats',30),it('Torso Turns',30),it('Step Jacks',30),it('Easy Jog on the Spot',30)]};
 export const COOL={name:'Cool-down',mode:'interval',items:[it('Slow Walk on the Spot',60),it('Thigh Stretch, left',30),it('Thigh Stretch, right',30),it('Hamstring Stretch, left',30),it('Hamstring Stretch, right',30),it('Calf Stretch, left',30),it('Calf Stretch, right',30),it('Chest Stretch',30),it('Child’s Pose',45)]};
+
+// ---- Your own recipes
+const FISH=/salmon|tuna|cod\b|prawn|fish|haddock|mackerel|sardine|sea bass|trout|crab|mussel/i,MEAT=/chicken|turkey|beef|pork|lamb|\bham\b|bacon|steak|mince|sausage|ostrich/i,BREAD=/\bwrap|tortilla|pitta|flatbread/i;
+export const slug=t=>'my-'+t.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');
+export const own=m=>{const t=m.title+' '+m.ing.join(' ');return{id:m.id,title:m.title,type:m.type,phases:[1,2,3,4],serves:'Serves '+m.n,n:m.n,ingredients:m.ing.map(t=>({t})),steps:m.steps,tip:'',kind:FISH.test(t)?'fish':MEAT.test(t.replace(/(vegan|quorn|plant-based) \w+/gi,''))?'poultry':'veg',bread:BREAD.test(t),mine:true,pic:!!m.pic}};
+export const mix=(pack,mine)=>{pack.recipes=[...pack.recipes.filter(r=>!r.mine),...mine.map(own)].sort((a,b)=>a.title.localeCompare(b.title));return pack};

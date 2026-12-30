@@ -26,6 +26,7 @@ export const skips=(r,skip)=>{const w=(skip||'').toLowerCase().split(',').map(s=
 // The last meal of one day becomes the first meal of the next when the recipe serves two or more.
 export function fillDay(d,cur,S,pack,recent,rnd=Math.random){
  const slots=SLOTS[S.style],out=slots.map((t,i)=>cur?.[i]||null),by=id=>pack.recipes.find(r=>r.id===id);
+ if(S.goto){const wd=dateOf(S.start,d).getDay();slots.forEach((t,i)=>{const g=S.goto?.[i];if(!out[i]&&g&&g.days.includes(wd)&&by(g.id)){out[i]=g.id;recent.push(g.id)}})}
  const M=slots.map((t,i)=>t==='meal'?i:-1).filter(i=>i>=0),prev=by(S.plan[d-1]?.[M.at(-1)]);
  if(!out[M[0]]&&prev&&prev.n>1&&usable(prev,d,S,pack)&&!skips(prev,S.skip)&&!(S.fav?.[prev.id]<0)&&!out.includes(prev.id)&&!(prev.bread&&out.some(id=>id&&by(id)?.bread))&&S.plan[d-1][M[0]]!==prev.id){out[M[0]]=prev.id;recent.push(prev.id)}
  slots.forEach((t,i)=>{

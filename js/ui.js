@@ -15,8 +15,8 @@ export const I={
 export const esc=t=>String(t??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let tt;export const toast=m=>{const t=document.getElementById('toast');t.textContent=m;t.classList.add('on');clearTimeout(tt);tt=setTimeout(()=>t.classList.remove('on'),2600)};
 // Rev counter: 76 ticks over 270 degrees, one a day. The last food phase is the redline.
-const pt=(r,a)=>[(170+r*Math.cos(a)).toFixed(1),(170+r*Math.sin(a)).toFixed(1)];
-const ang=d=>Math.PI*(.75+1.5*(d-1)/75);
+export const pt=(r,a)=>[(170+r*Math.cos(a)).toFixed(1),(170+r*Math.sin(a)).toFixed(1)];
+export const ang=d=>Math.PI*(.75+1.5*(d-1)/75);
 const ln=(c,a,r0,r1,x='')=>{const[p,q]=pt(r0,a),[u,v]=pt(r1,a);return`<line class="${c}" x1="${p}" y1="${q}" x2="${u}" y2="${v}"${x}/>`};
 export function dial(done,today,label){
  let o='';for(let d=1;d<=76;d++){const a=ang(d),h=d>=59?' hot':'',f=Math.min(1,done(d));
