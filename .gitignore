@@ -1,0 +1,4 @@
+*.redline.json
+*.pdf
+.DS_Store
+node_modules/

@@ -1,0 +1,26 @@
+const s=p=>`<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${p}</svg>`;
+export const I={
+ today:s('<circle cx="12" cy="12" r="9.5"/><circle cx="12" cy="12" r="5.6"/><circle cx="12" cy="12" r="1.6"/>'),
+ train:s('<path d="M3 9.5v5M6.5 6.5v11M17.5 6.5v11M21 9.5v5M6.5 12h11"/>'),
+ food:s('<path d="M3 11h18a9 9 0 0 1-18 0zM8 7.5c0-2 2-2 2-4M13 7.5c0-2 2-2 2-4"/>'),
+ shop:s('<path d="M3.5 9h17l-1.7 10.5H5.2zM8 9l3-5.5M16 9l-3-5.5"/>'),
+ progress:s('<path d="M3 20h18M4 15.5l5-5 4 3.5L20.5 6"/>'),
+ x:s('<path d="M5 5l14 14M19 5L5 19"/>'),back:s('<path d="M15 4l-8 8 8 8"/>'),fwd:s('<path d="M9 4l8 8-8 8"/>'),
+ check:s('<path d="M5 12.5l4.5 4.5L19 7"/>'),gear:s('<path d="M4 7h9M18.5 7H20M4 17h1.5M11 17h9"/><circle cx="15.7" cy="7" r="2.6"/><circle cx="8.3" cy="17" r="2.6"/>'),
+ bell:s('<path d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 1.5h-15zM10 21h4"/>'),
+ minus:s('<path d="M5 12h14"/>'),plus:s('<path d="M12 5v14M5 12h14"/>'),
+ vol:s('<path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5zM15.5 9a4.5 4.5 0 0 1 0 6M18 6.5a8 8 0 0 1 0 11"/>'),mute:s('<path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5zM16 9.5l5 5M21 9.5l-5 5"/>')};
+export const esc=t=>String(t??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let tt;export const toast=m=>{const t=document.getElementById('toast');t.textContent=m;t.classList.add('on');clearTimeout(tt);tt=setTimeout(()=>t.classList.remove('on'),2600)};
+// Rev counter: 76 ticks over 270 degrees, one a day. The last food phase is the redline.
+const pt=(r,a)=>[(170+r*Math.cos(a)).toFixed(1),(170+r*Math.sin(a)).toFixed(1)];
+const ang=d=>Math.PI*(.75+1.5*(d-1)/75);
+const ln=(c,a,r0,r1,x='')=>{const[p,q]=pt(r0,a),[u,v]=pt(r1,a);return`<line class="${c}" x1="${p}" y1="${q}" x2="${u}" y2="${v}"${x}/>`};
+export function dial(done,today,label){
+ let o='';for(let d=1;d<=76;d++){const a=ang(d),h=d>=59?' hot':'',f=Math.min(1,done(d));
+  o+=ln('k'+h,a,124,150);if(f>0)o+=ln('f'+h,a,124,124+26*f)}
+ const[e0,e1]=pt(157,ang(58.5)),[e2,e3]=pt(157,ang(76.3));o+=`<path class="edge" d="M${e0} ${e1}A157 157 0 0 1 ${e2} ${e3}"/>`;
+ for(let w=1;w<=11;w++){const[x,y]=pt(103,ang(w*7-3));o+=`<text x="${x}" y="${+y+5}">${w}</text>`}
+ if(today>=1&&today<=76){const a=ang(today),[x,y]=pt(163,a-.013),[x2,y2]=pt(163,a+.013),[l,m]=pt(115,a-.05),[p,q]=pt(115,a+.05);o+=`<path class="needle" d="M${x} ${y}L${l} ${m}L${p} ${q}L${x2} ${y2}Z"/><text class="big" x="166" y="200">${today}</text><text class="of" x="170" y="226">day of 76</text>`}
+ for(let d=1;d<=76;d++)o+=ln('hit',ang(d),112,160,` data-day="${d}"`);
+ return`<svg class="dial" viewBox="0 0 340 300" role="img" aria-label="${esc(label)}">${o}</svg>`}
