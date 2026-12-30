@@ -114,7 +114,7 @@ export function score(l,d,water,plan=[]){if(!l)return 0;const c=count(l,d,water,
 // Calendar file with alarms, in the phone's own local time
 const p2=n=>String(n).padStart(2,'0');
 export function ics(S,pack,from=1){
- const L=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//Redline//EN','CALSCALE:GREGORIAN','X-WR-CALNAME:Redline'],R=S.rem;
+ const L=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//FitLife Crisis//EN','CALSCALE:GREGORIAN','X-WR-CALNAME:FitLife Crisis'],R=S.rem;
  const stamp=new Date().toISOString().replace(/[-:]|\.\d+/g,'');
  const at=(d,t)=>{const x=dateOf(S.start,d);return`${x.getFullYear()}${p2(x.getMonth()+1)}${p2(x.getDate())}T${t.replace(':','')}00`};
  const ev=(id,d,t,title,mins=15,rule)=>{L.push('BEGIN:VEVENT',`UID:${id}-${S.start}@redline`,`DTSTAMP:${stamp}`,`DTSTART:${at(d,t)}`,`DURATION:PT${mins}M`);if(rule)L.push(`RRULE:${rule}`);

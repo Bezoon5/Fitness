@@ -1,4 +1,4 @@
-# Redline
+# FitLife Crisis
 
 A 76-day food and training companion that lives on your phone. Personal use.
 
@@ -6,14 +6,14 @@ A 76-day food and training companion that lives on your phone. Personal use.
 
 **https://bezoon5.github.io/Fitness/**
 
-On iPhone, open the link in Safari, tap Share, then **Add to Home Screen**. Open Redline from the new icon before loading anything, because the icon keeps its own data, separate from Safari.
+On iPhone, open the link in Safari, tap Share, then **Add to Home Screen**. Open FitLife Crisis from the new icon before loading anything, because the icon keeps its own data, separate from Safari.
 
 The link works once GitHub Pages is on: **Settings > Pages > Deploy from a branch > main > / (root)**. On a free GitHub account the repo has to be public for that.
 
 ## First run
 
 1. Save `programme.redline.json` to the Files app.
-2. In Redline, tap **Load programme file** and choose it.
+2. In FitLife Crisis, tap **Load programme file** and choose it.
 3. Set day 1, eating style, water and meal times.
 
 The programme file holds the recipes, photos and workouts. **It is deliberately not in this repo** (and `.gitignore` blocks it), because that material belongs to its publisher and a Pages site is public. Keep your copy somewhere safe.
