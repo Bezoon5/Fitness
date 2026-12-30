@@ -10,7 +10,9 @@
 @media(prefers-color-scheme:dark){:root{
  --ground:#13242e;--panel:#1c323f;--ink:#f1f6f9;--soft:#a9bcc8;--line:#33505f;
  --heart:#ff4d61;--on-heart:#2a0007;--leaf:#6cc4e6;--on-leaf:#062230;--blossom:#ffc24a;--ring:#3b5768;--tint:#264250;--edge:#7f9aaa}}
-*{box-sizing:border-box;margin:0;-webkit-tap-highlight-color:transparent}
+/* manipulation: scrolling and pinch zoom still work, a quick double tap no longer zooms */
+*{box-sizing:border-box;margin:0;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
+button,.dial{-webkit-user-select:none;user-select:none}
 html{background:var(--ground)}
 body{font:400 17px/1.45 "Instrument Sans",system-ui,sans-serif;color:var(--ink);background:var(--ground);-webkit-text-size-adjust:100%;overscroll-behavior-y:none}
 button,input,select,textarea{font:inherit;color:inherit}
@@ -178,3 +180,9 @@ summary{min-height:56px;display:flex;align-items:center;justify-content:space-be
 .player .then{font-size:var(--t3);font-weight:600;opacity:.92;margin-top:8px}
 .addf{display:flex;gap:12px;margin-top:12px}.addf input{flex:1}.addf .btn{flex:0 0 52px;width:52px;padding:0}.addf svg{width:22px;height:22px}
 .round.on{background:var(--leaf);color:var(--on-leaf)}
+.cam{position:fixed;inset:0;z-index:30;background:#000;color:#fff;display:flex;flex-direction:column;padding:calc(env(safe-area-inset-top) + 8px) 16px calc(env(safe-area-inset-bottom) + 16px);gap:12px}
+.cam .view{flex:none;width:min(100%,calc((100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 256px)*.75));position:relative;aspect-ratio:3/4;margin:auto;border-radius:var(--r2);overflow:hidden;background:#111}.cam video,.cam .view img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}.cam .mir video,.cam .mir .ghost{transform:scaleX(-1)}.cam .ghost{opacity:.35;pointer-events:none}
+.cam .count{position:absolute;inset:0;display:grid;place-items:center;font:italic 700 180px "Instrument Sans",sans-serif;font-stretch:75%;text-shadow:0 0 24px #000;pointer-events:none}
+.cam .opts{display:flex;justify-content:center;gap:12px}.cam .opts button{min-height:44px;padding:0 16px;border-radius:var(--rp);box-shadow:inset 0 0 0 1.5px #fff;font-weight:600;font-size:var(--t2)}
+.shutter{width:76px;height:76px;border-radius:50%;box-shadow:inset 0 0 0 4px #fff;display:grid;place-items:center;margin:0 auto;flex:none}.shutter i{width:58px;height:58px;border-radius:50%;background:#fff;transition:border-radius .15s,transform .15s}.shutter.on i{background:#ff4d61;border-radius:12px;transform:scale(.55)}
+.cam .icon:active{background:#333}.cam .btns{margin:0}.cam :focus-visible{outline-color:#fff}
