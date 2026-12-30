@@ -1,6 +1,6 @@
 // node tools/test.mjs path/to/programme.redline.json
-import fs from 'fs';import assert from 'assert';import * as P from '../js/plan.js';import {build} from '../js/player.js';import {MOVES} from '../js/moves.js';
-const pack=JSON.parse(fs.readFileSync(process.argv[2]));const by=Object.fromEntries(pack.recipes.map(r=>[r.id,r]));
+import fs from 'fs';import assert from 'assert';import * as P from '../js/plan.js';import {build} from '../js/player.js';import {MOVES,LEVELS} from '../js/moves.js';import * as C from '../js/coach.js';
+const pack=C.repair(JSON.parse(fs.readFileSync(process.argv[2])));const by=Object.fromEntries(pack.recipes.map(r=>[r.id,r]));
 assert.equal(P.dayOf('2027-01-04',new Date(2027,0,4,23)),1);assert.equal(P.dayOf('2027-01-04',new Date(2027,2,29)),85);assert.equal(P.dayOf('2027-03-22',new Date(2027,3,4)),14);
 assert.deepEqual([1,6,7,13,14,55,69,70,75].map(P.challengeNo),[1,1,2,2,3,8,10,11,11]);assert.equal(P.challengeNo(76),0);
 assert.deepEqual(Array.from({length:76},(_,i)=>i+1).filter(P.isPhoto),[5,12,19,26,33,40,47,54,61,68,76]);
@@ -17,5 +17,21 @@ for(const style of['full','shake'])for(let run=0;run<30;run++){const S={style,sk
  let other=0;for(let n=0;n<50;n++)other+=P.fillDay(65,null,S,pack,[]).filter(x=>x!=='bar'&&!P.allowed(by[x],65,pack)).length;assert.ok(other>0);
  assert.equal(P.score({m:[1,1,0,1,1,0],w:4000,vit:true,abs:true},3,4,S.plan[3]),1)}
 for(const w of[...pack.workouts,...pack.abs]){const s=build(w),names=(w.sets?w.sets.flatMap(x=>x.items):w.items).map(x=>x.n);console.log(w.name,s.filter(x=>!x.rest).length,'steps',s.reduce((n,x)=>n+x.secs,0),'timed secs');names.forEach(n=>{if(!/^(Run|Jog)/.test(n))assert.ok(MOVES[n],n)})}
+// repaired ingredients, abs weeks, swaps, timers
+assert.equal(by['salmon-and-goji-berry-curry'].ingredients.length,17);console.log(by['salmon-and-goji-berry-curry'].ingredients.map(i=>i.t).join(' | '));for(const id of['curried-cottage-pie','classic-burger','tom-yum-fragrant-chicken-soup'])console.log(by[id].ingredients.map(i=>i.t||'#'+i.h).join(' | '));
+assert.equal(pack.abs.length,11);assert.equal(P.absFor(70,pack.abs).set.week,10);assert.ok(P.absFor(72,pack.abs).set.choose);
+for(const rope of[true,false])for(const knees of[true,false])for(const w of[...pack.workouts,...pack.abs]){const a=C.adapt(w,{rope,knees});for(const x of a.sets?a.sets.flatMap(s=>s.items):a.items){assert.ok(MOVES[x.n],x.n);if(!rope)assert.ok(!/Rope|Whips|Slams$/.test(x.n)||['Overhead Slams','Side to Side Slams'].includes(x.n),x.n);if(knees)assert.ok(!/^(Burpees|Jump|High Knees|Run|Jog)/.test(x.n),x.n)}}
+for(const x of[...C.WARM.items,...C.COOL.items])assert.ok(MOVES[x.n],x.n);for(const k in LEVELS)assert.ok(MOVES[k],k);
+assert.deepEqual(C.timers('Bake for 15-20 minutes, then rest for 5 minutes at 180°C').map(x=>[x.label,x.secs]),[['15 to 20 min',900],['5 min',300]]);
+// pauses: dates move, days map back, calendar splits
+P.setPauses([{day:10,n:3}]);const st='2027-01-04';assert.equal(+P.dateOf(st,9),+new Date(2027,0,12));assert.equal(+P.dateOf(st,10),+new Date(2027,0,16));
+for(let d=1;d<=76;d++)assert.equal(P.dayOf(st,P.dateOf(st,d)),d);assert.equal(P.dayOf(st,new Date(2027,0,13)),10);assert.equal(P.pauseLeft(st,new Date(2027,0,13)),3);assert.equal(P.pauseLeft(st,new Date(2027,0,15)),1);assert.equal(P.pauseLeft(st,new Date(2027,0,16)),0);
+{const S={style:'full',times:['07:30','10:00','12:30','15:30','18:30','21:00'],water:4,start:st,rem:{abs:true,absTime:'07:00'}};const t=P.ics(S,pack);assert.equal(P.alarmCount(t),2);assert.ok(t.includes('COUNT=4')&&t.includes('DTSTART:20270116T070000')&&t.includes('COUNT=33'))}
+P.setPauses([]);
+{const S={log:{1:{m:[1]},2:{w:500}},plan:{},water:4};assert.deepEqual(C.missed(S,6),{n:3,from:3});assert.equal(C.missed(S,4),null);P.setPauses([{day:3,n:3}]);assert.equal(P.dayOf(st,new Date(2027,0,9)),3);P.setPauses([])}
+{const S={style:'full',skip:'',plan:{},water:4,log:{},fav:{'thai-sea-bass':-1}};for(let d=1;d<=76;d++)S.plan[d]=P.fillDay(d,null,S,pack,[]);assert.ok(!Object.values(S.plan).flat().includes('thai-sea-bass'));
+ let nights=0;for(let d=1;d<76;d++)nights+=C.tonight(S,pack,d).length;const x=C.prep(S,pack,1,7);console.log('prep',x.batch.length,'batch',x.sides.length,'sides',nights,'evening jobs');assert.ok(x.batch.every(u=>u.spare>=0));
+ assert.equal(C.useUp(pack.recipes,'salmon, pak choi')[0].r.id,'salmon-and-pak-choi-with-ginger-and-garlic');
+ for(let d=1;d<=7;d++)S.log[d]={m:[1,1,1,1,1,1],w:4000,vit:true,abs:true,ch:true};assert.equal(C.review(S,1).avg,1);assert.equal(C.review(S,1).fix,null);S.log[3].w=0;S.log[4].w=0;S.log[5].w=0;assert.ok(/Water/.test(C.review(S,1).fix))}
 const S={style:'full',times:['07:30','10:00','12:30','15:30','18:30','21:00'],water:4,start:'2027-01-04',rem:{meals:true,abs:true,absTime:'07:00',ch:true,chTime:'17:30',chDays:[1,3,5,0],water:true,photo:true,vit:true}};
 const t=P.ics(S,pack);fs.writeFileSync('/tmp/t.ics',t);assert.ok(/DTSTART:20270105T070000/.test(t)&&/COUNT=37/.test(t));console.log('calendar events',P.alarmCount(t),'\nAll passed');

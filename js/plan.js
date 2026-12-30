@@ -1,8 +1,13 @@
 // Pure programme logic: no DOM, so it can be tested in Node.
 export const DAYS=76;
 export const SLOTS={full:['snack','snack','meal','meal','meal','snack'],shake:['shake','snack','meal','shake','meal','snack']};
-export const dateOf=(start,d)=>{const[y,m,k]=start.split('-').map(Number);return new Date(y,m-1,k+d-1)};
-export const dayOf=(start,now=new Date())=>{const a=dateOf(start,1);return Math.round((new Date(now.getFullYear(),now.getMonth(),now.getDate())-a)/864e5)+1};
+// Pauses push every later day back: {day: first day affected, n: days off}
+let PA=[];export const setPauses=l=>{PA=[...(l||[])].sort((a,b)=>a.day-b.day)};
+export const dateOf=(start,d)=>{const[y,m,k]=start.split('-').map(Number);return new Date(y,m-1,k+d-1+PA.reduce((n,p)=>n+(p.day<=d?p.n:0),0))};
+const where=(start,now)=>{const[y,m,k]=start.split('-').map(Number);let d=Math.round((new Date(now.getFullYear(),now.getMonth(),now.getDate())-new Date(y,m-1,k))/864e5)+1;
+ for(const p of PA){if(d<p.day)break;if(d<p.day+p.n)return{d:p.day,left:p.day+p.n-d};d-=p.n}return{d,left:0}};
+export const dayOf=(start,now=new Date())=>where(start,now).d;
+export const pauseLeft=(start,now=new Date())=>where(start,now).left;
 export const weekOf=d=>Math.ceil(d/7);
 export const isAbs=d=>d%2===0&&d<=74;
 export const challengeNo=d=>d>75?0:Math.min(11,Math.floor(d/7)+1);
@@ -22,15 +27,16 @@ export const skips=(r,skip)=>{const w=(skip||'').toLowerCase().split(',').map(s=
 export function fillDay(d,cur,S,pack,recent,rnd=Math.random){
  const slots=SLOTS[S.style],out=slots.map((t,i)=>cur?.[i]||null),by=id=>pack.recipes.find(r=>r.id===id);
  const M=slots.map((t,i)=>t==='meal'?i:-1).filter(i=>i>=0),prev=by(S.plan[d-1]?.[M.at(-1)]);
- if(!out[M[0]]&&prev&&prev.n>1&&usable(prev,d,S,pack)&&!skips(prev,S.skip)&&!out.includes(prev.id)&&!(prev.bread&&out.some(id=>id&&by(id)?.bread))&&S.plan[d-1][M[0]]!==prev.id){out[M[0]]=prev.id;recent.push(prev.id)}
+ if(!out[M[0]]&&prev&&prev.n>1&&usable(prev,d,S,pack)&&!skips(prev,S.skip)&&!(S.fav?.[prev.id]<0)&&!out.includes(prev.id)&&!(prev.bread&&out.some(id=>id&&by(id)?.bread))&&S.plan[d-1][M[0]]!==prev.id){out[M[0]]=prev.id;recent.push(prev.id)}
  slots.forEach((t,i)=>{
   if(out[i])return;if(t==='shake'){out[i]='shake';return}
   if(t==='snack'&&i===1&&S.bars&&!out.includes('bar')){const w=Math.floor((d-1)/7)*7,end=Math.min(DAYS,w+7);let n=0;for(let x=w+1;x<=end;x++)if(x!==d)n+=(S.plan[x]||[]).filter(y=>y==='bar').length;
    if(n<S.bars&&rnd()<(S.bars-n)/(end-d+1)){out[i]='bar';return}}
   const bread=out.some(id=>id&&by(id)?.bread);
-  let c=pack.recipes.filter(r=>r.type===t&&usable(r,d,S,pack)&&!skips(r,S.skip)&&!out.includes(r.id)&&!(bread&&r.bread));
+  let c=pack.recipes.filter(r=>r.type===t&&usable(r,d,S,pack)&&!skips(r,S.skip)&&!(S.fav?.[r.id]<0)&&!out.includes(r.id)&&!(bread&&r.bread));
   const least=Math.min(...c.map(r=>recent.filter(x=>x===r.id).length));
   c=c.filter(r=>recent.filter(x=>x===r.id).length===least);
+  const fv=c.filter(r=>S.fav?.[r.id]>0);c=[...c,...fv,...fv,...fv];
   if(c.length){out[i]=c[Math.floor(rnd()*c.length)].id;recent.push(out[i])}});
  return out}
 // Shopping: match each recipe line to a product, then add up amounts by unit.
@@ -89,11 +95,12 @@ export function ics(S,pack,from=1){
  const at=(d,t)=>{const x=dateOf(S.start,d);return`${x.getFullYear()}${p2(x.getMonth()+1)}${p2(x.getDate())}T${t.replace(':','')}00`};
  const ev=(id,d,t,title,mins=15,rule)=>{L.push('BEGIN:VEVENT',`UID:${id}-${S.start}@redline`,`DTSTAMP:${stamp}`,`DTSTART:${at(d,t)}`,`DURATION:PT${mins}M`);if(rule)L.push(`RRULE:${rule}`);
   L.push(`SUMMARY:${title.replace(/([,;\\])/g,'\\$1')}`,'TRANSP:TRANSPARENT','BEGIN:VALARM','ACTION:DISPLAY',`DESCRIPTION:${title.replace(/([,;\\])/g,'\\$1')}`,'TRIGGER:PT0M','END:VALARM','END:VEVENT')};
- const n=DAYS-from+1,sl=SLOTS[S.style],nm={snack:'Snack',meal:'Meal',shake:'Shake'};
- if(R.meals)sl.forEach((t,i)=>ev('meal'+i,from,S.times[i],`${nm[t]} time (${i+1} of 6)`,15,`FREQ=DAILY;COUNT=${n}`));
- if(R.vit)ev('vit',from,S.times[0],'Take your supplements',5,`FREQ=DAILY;COUNT=${n}`);
- if(R.water)['11:00','14:00','17:00','20:00'].forEach((t,i)=>ev('water'+i,from,t,`Water: aim for ${+(S.water*[.3,.55,.8,1][i]).toFixed(1)} litres by now`,5,`FREQ=DAILY;COUNT=${n}`));
- if(R.abs){const s=from%2?from+1:from,c=Math.floor((74-s)/2)+1;if(c>0)ev('abs',s,R.absTime,'Abs workout',15,`FREQ=DAILY;INTERVAL=2;COUNT=${c}`)}
+ const sl=SLOTS[S.style],nm={snack:'Snack',meal:'Meal',shake:'Shake'},cuts=[from,...PA.map(x=>x.day).filter(x=>x>from&&x<=DAYS),DAYS+1].filter((x,i,a)=>a.indexOf(x)===i);
+ cuts.slice(0,-1).forEach((a,k)=>{const n=cuts[k+1]-a,z=k?'-'+k:'',daily=`FREQ=DAILY;COUNT=${n}`;
+  if(R.meals)sl.forEach((t,i)=>ev('meal'+i+z,a,S.times[i],`${nm[t]} time (${i+1} of 6)`,15,daily));
+  if(R.vit)ev('vit'+z,a,S.times[0],'Take your supplements',5,daily);
+  if(R.water)['11:00','14:00','17:00','20:00'].forEach((t,i)=>ev('water'+i+z,a,t,`Water: aim for ${+(S.water*[.3,.55,.8,1][i]).toFixed(1)} litres by now`,5,daily));
+  if(R.abs){const s=a%2?a+1:a,c=Math.floor((Math.min(74,a+n-1)-s)/2)+1;if(c>0)ev('abs'+z,s,R.absTime,'Abs workout',15,`FREQ=DAILY;INTERVAL=2;COUNT=${c}`)}});
  for(let d=from;d<=DAYS;d++){const dt=dateOf(S.start,d);
   if(R.ch&&R.chDays.includes(dt.getDay())&&challengeNo(d)){const w=pack.workouts.find(x=>x.id===(S.order||pack.order)[challengeNo(d)-1]);ev('ch'+d,d,R.chTime,`Challenge ${challengeNo(d)}: ${w.name}`,30)}
   if(R.photo&&isPhoto(d))ev('photo'+d,d,'07:15','Progress photo day',5)}
