@@ -27,6 +27,13 @@ assert.deepEqual(C.timers('Bake for 15-20 minutes, then rest for 5 minutes at 18
 {const pk=C.mix({...pack,recipes:[...pack.recipes]},[{id:'my-oats',title:'Oats',type:'snack',n:1,ing:['40g of oats','1 scoop of vanilla protein powder'],steps:['Make this the night before.']}]);const S={style:'full',skip:'',water:4,start:'2027-01-04',log:{},fav:{},plan:{3:['thai-fruit-skewers',null,null,null,null,null]},goto:{0:{id:'my-oats',days:[1,2,3,4,5,6]}}};
  for(let d=1;d<=7;d++)S.plan[d]=P.fillDay(d,S.plan[d],S,pk,[]);assert.deepEqual([1,2,3,4,5,6,7].map(d=>S.plan[d][0]==='my-oats'),[true,true,false,true,true,true,false]);
  assert.ok(P.shopping(1,7,S,pk).flatMap(x=>x[1]).find(e=>e.t==='Protein powder'));assert.ok(C.tonight(S,pk,3).some(x=>x.id==='my-oats'));S.style='shake';S.plan={};S.plan[1]=P.fillDay(1,null,S,pk,[]);assert.equal(S.plan[1][0],'my-oats');assert.equal(S.plan[1][3],'shake')}
+// shopping: picked meals, merging, your own items, exports
+{const S={plan:{1:[null,null,'chicken-katsu',null,null,null]}},q=(l,n)=>P.shopping(1,1,S,pack,l).flatMap(g=>g[1]).find(e=>e.t===n)?.qty,L=(m,i=[],p=false)=>({plan:p,meals:m,items:i});
+ assert.equal(q(L({'chicken-katsu':1}),'Red onions'),'1');assert.equal(q(L({'chicken-katsu':1},['2 red onions'],true),'Red onions'),'3');assert.equal(q(L({}),'Red onions'),undefined);
+ assert.equal(q(L({},['2 lemons','Zest and juice of 1 lemon']),'Lemons'),'3');assert.equal(q(L({},['3 teaspoons of cumin','2 tablespoons of ground cumin']),'Ground cumin'),'3 tbsp');assert.equal(q(L({},['½ a red onion','½ a red onion','½ red onion']),'Red onions'),'2');assert.equal(q(L({},['1 tin of chopped tomatoes','200g of chopped tomatoes']),'Chopped tomatoes, tinned'),'2 tins');
+ assert.equal(P.shopping(1,1,S,pack,L({},['kitchen roll','Kitchen roll'])).flatMap(g=>g[1]).length,1);
+ const all=P.shopping(1,1,S,pack,L(Object.fromEntries(pack.recipes.map(r=>[r.id,1])))).flatMap(g=>g[1]);assert.equal(new Set(all.map(e=>e.k)).size,all.length);console.log('every recipe at once:',all.length,'lines;',all.filter(e=>(e.qty.match(/\+/g)||[]).length>1).map(e=>e.t+': '+e.qty).join(' | '));
+ const tx=P.listText(P.shopping(1,1,S,pack,L({'chicken-katsu':1})),true);assert.ok(tx.startsWith('*Shopping list*\n\n*Fruit and veg*\n- '))}
 // pauses: dates move, days map back, calendar splits
 P.setPauses([{day:10,n:3}]);const st='2027-01-04';assert.equal(+P.dateOf(st,9),+new Date(2027,0,12));assert.equal(+P.dateOf(st,10),+new Date(2027,0,16));
 for(let d=1;d<=76;d++)assert.equal(P.dayOf(st,P.dateOf(st,d)),d);assert.equal(P.dayOf(st,new Date(2027,0,13)),10);assert.equal(P.pauseLeft(st,new Date(2027,0,13)),3);assert.equal(P.pauseLeft(st,new Date(2027,0,15)),1);assert.equal(P.pauseLeft(st,new Date(2027,0,16)),0);
