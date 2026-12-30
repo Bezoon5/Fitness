@@ -195,3 +195,4 @@ summary{min-height:56px;display:flex;align-items:center;justify-content:space-be
 .filmbar{height:8px;border-radius:var(--rp);background:var(--tint);overflow:hidden;margin-top:16px}.filmbar i{display:block;height:100%;width:0;background:var(--leaf)}
 .film{margin:16px auto 0;width:min(100%,34vh);aspect-ratio:9/16;border-radius:var(--r2);overflow:hidden;background:var(--tint)}.film canvas,.film video{width:100%;height:100%;display:block}.film[hidden],.filmbar[hidden]{display:none}
 summary>svg{flex:none}.tnow .alt,#title .pair button{white-space:nowrap}.tnow .btn{padding:12px 8px}
+.ex b small{display:block;font-size:var(--t2);font-weight:400;color:var(--soft)}.setrow[aria-current] svg{color:var(--leaf)}
