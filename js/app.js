@@ -3,9 +3,10 @@ import {I,esc,toast,dial,pt,ang} from './ui.js';
 import {MOVES,LEVELS} from './moves.js';
 import * as C from './coach.js';
 import {cook} from './cook.js';
+import {camera,canCamera} from './camera.js';
 import {play} from './player.js';
 import * as P from './plan.js';
-const VERSION='1.7.0';
+const VERSION='1.8.0';
 const $=(q,r=document)=>r.querySelector(q),$$=(q,r=document)=>[...r.querySelectorAll(q)];
 const view=$('#view'),tabs=$('#tabs'),sheets=$('#sheet-root');
 let pack=null,tab='today',day=1,foodTab='plan',filter={type:'all',phase:0,kind:'all',q:''},shopFrom=null,shopLen=7,newVersion=false,peek=false;
@@ -44,7 +45,7 @@ function welcome(){
  view.innerHTML=`<div class="welcome">${dial(d=>d<31?1:0,0,'')}<h1>Redline</h1><p>76 days of food and training, from idle to redline. Everything stays on this phone and works offline.</p>
  <div class="btns"><button class="btn" id="imp">Load programme file</button></div><p class="soft small" style="margin-top:12px">Choose the file ending in .redline.json. You only do this once.</p></div>`;
  $('#imp').onclick=pickPack}
-function pickFile(accept,cb){const i=document.createElement('input');i.type='file';if(accept)i.accept=accept;i.style.display='none';document.body.append(i);i.onchange=()=>{if(i.files[0])cb(i.files[0]);i.remove()};i.click()}
+function pickFile(accept,cb,capture){const i=document.createElement('input');i.type='file';if(accept)i.accept=accept;if(capture)i.setAttribute('capture',capture);i.style.display='none';document.body.append(i);i.onchange=()=>{if(i.files[0])cb(i.files[0]);i.remove()};i.click()}
 function pickPack(){pickFile('',async f=>{toast('Loading your programme…');const first=!pack;try{pack=C.mix(C.repair(await importPack(f)),S.mine);clearUrls();day=clamp(today());sheets.innerHTML='';render();toast(`${pack.recipes.length} recipes and ${pack.workouts.length} challenges loaded`);if(first)setup()}catch(e){toast(e.message)}})}
 
 // ---------- Title screen
@@ -113,7 +114,7 @@ function vToday(){
  $$('[data-tick]').forEach(b=>b.onclick=()=>{const k=b.dataset.tick;if(k[0]==='m'){l.m=slots().map((_,i)=>!!l.m[i]);l.m[+k[1]]=!l.m[+k[1]]}else l[k]=!l[k];if(k==='ch'&&!l.ch){delete l.chT;l.post=false}save();render(1)});
  const w=n=>{l.w=Math.max(0,Math.min(8000,l.w+n));save();render(1)};$('#wm').onclick=()=>w(-250);$('#wp').onclick=()=>w(250);
  $$('[data-open]').forEach(b=>b.onclick=()=>b.dataset.open==='abs'?workout(ab.set,'abs'):workout(wk(b.dataset.open),'ch'));
- if($('#ph'))$('#ph').onclick=()=>{tab='progress';render();$('#shots').scrollIntoView()}}
+ if($('#ph'))$('#ph').onclick=()=>shot(day)}
 
 // The one thing to do now, chosen by the clock
 function nextAction(){
@@ -355,22 +356,34 @@ async function vProgress(){
  view.innerHTML=head('Progress')+dial(score,clamp(t),`${L.filter(([d])=>score(d)>=.75).length} strong days so far`)+
  `<div class="stats"><div><b>${st}</b><span>days in a row at 75% or more</span></div><div><b>${ch}</b><span>challenges finished</span></div><div><b>${abs}</b><span>abs sessions done</span></div></div><p class="soft" style="margin-top:16px">${ate} meals and snacks on plan.</p><div class="btns"><button class="btn alt" id="shr">Share my progress</button></div>
  ${trendHtml()}<h2>Weekly reviews</h2>${Array.from({length:11},(_,i)=>C.review(S,i+1)).filter(r=>r.any).map(r=>`<button class="setrow go" data-rw="${r.w}"><span><h3>Week ${r.w}</h3><span class="soft small">${pct(r.avg)} of the plan</span></span>${I.fwd}</button>`).join('')||'<p class="soft">Your first one appears once you’ve ticked something.</p>'}
- <h2 id="shots">Photos</h2><p class="soft small">Once a week, plus the last day. They stay on this phone.</p><div class="shots">${pd.map(d=>`<button data-shot="${d}" aria-label="Photo for day ${d}">Day ${d}</button>`).join('')}</div>
+ <h2 id="shots">Photos</h2><p class="soft small">Once a week, plus the last day. They stay on this phone.</p>${t>=1?`<div class="btns" style="margin-bottom:16px"><button class="btn alt" id="tn">${I.cam.replace('class="i"','class="i" style="width:22px;height:22px"')}Take today’s photo</button></div>`:''}<div class="shots">${pd.map(d=>`<button data-shot="${d}" aria-label="Photo for day ${d}">Day ${d}</button>`).join('')}</div>
  <h2>Measurements</h2><p class="soft small">Optional. Leave either one blank.</p><div class="two" style="margin-top:12px"><input type="number" inputmode="decimal" step="0.1" min="0" id="kg" placeholder="Weight, kg" aria-label="Weight in kilograms"><input type="number" inputmode="decimal" step="0.1" min="0" id="cm" placeholder="Waist, cm" aria-label="Waist in centimetres"></div><div class="btns"><button class="btn alt" id="ab">Add measurement</button></div>
  <div>${[...b].reverse().map((x,i)=>`<div class="row"><span class="main"><span class="t">${[x.kg&&x.kg+' kg',x.cm&&x.cm+' cm waist'].filter(Boolean).join(', ')}</span><span class="s">${new Date(x.at).toLocaleDateString('en-GB',{day:'numeric',month:'long'})}</span></span><button class="icon" data-db="${b.length-1-i}" aria-label="Delete measurement">${I.x}</button></div>`).join('')}</div>`;
  wireHead();$$('.dial [data-day]').forEach(p=>p.onclick=()=>{day=+p.dataset.day;tab='today';peek=true;render()});$('#shr').onclick=shareCard;$$('[data-rw]').forEach(b=>b.onclick=()=>reviewSheet(+b.dataset.rw));
  $('#ab').onclick=()=>{const kg=+$('#kg').value,cm=+$('#cm').value;if(!kg&&!cm)return toast('Enter a weight or a waist measurement first');b.push({at:Date.now(),kg:kg||null,cm:cm||null});save();render(1)};
  $$('[data-db]').forEach(x=>x.onclick=()=>{const undo=undoable();b.splice(+x.dataset.db,1);save();render(1);toast('Measurement deleted',undo)});
  $$('[data-shot]').forEach(x=>x.onclick=()=>shot(+x.dataset.shot));
- const have=await keys('shot');for(const d of have){const e=$(`[data-shot="${d}"]`),bf=await get('shot',d);if(e&&bf)e.innerHTML=`<img alt="" src="${URL.createObjectURL(new Blob([bf],{type:'image/jpeg'}))}"><span>Day ${d}</span>`}}
+ if($('#tn'))$('#tn').onclick=()=>addShot(t);const have=await keys('shot');
+ for(const d of have.filter(k=>typeof k==='number'&&!pd.includes(k)).sort((x,y)=>x-y)){const g=$('.shots');if(!g||$(`[data-shot="${d}"]`))continue;const x=document.createElement('button');x.dataset.shot=d;x.setAttribute('aria-label',`Photo for day ${d}`);x.onclick=()=>shot(d);const nx=$$('[data-shot]',g).find(y=>+y.dataset.shot>d);nx?nx.before(x):g.append(x)}
+ for(const d of have){const e=$(`[data-shot="${d}"]`),bf=await get('shot',d);if(e&&bf)e.innerHTML=`<img alt="" src="${URL.createObjectURL(new Blob([bf],{type:'image/jpeg'}))}"><span>Day ${d}</span>`}}
+const jpg=x=>URL.createObjectURL(new Blob([x],{type:'image/jpeg'}));
+async function addShot(d,fromLibrary){
+ const store=async buf=>{const old=await get('shot',d);await put('shot',d,buf);closeAll();render(1);toast(`Day ${d} photo saved`,async()=>{old?await put('shot',d,old):await del('shot',d);render(1)})};
+ const pick=cap=>pickFile('image/*',async f=>{try{const u=URL.createObjectURL(f),i=new Image();i.src=u;await i.decode();const k=Math.min(1,1400/Math.max(i.width,i.height)),c=document.createElement('canvas');c.width=i.width*k;c.height=i.height*k;c.getContext('2d').drawImage(i,0,0,c.width,c.height);URL.revokeObjectURL(u);
+  await store(await(await new Promise(r=>c.toBlob(r,'image/jpeg',.85))).arrayBuffer())}catch{toast('That photo could not be opened. Try another one.')}},cap);
+ if(fromLibrary)return pick();if(!canCamera())return pick('user');
+ const ks=(await keys('shot')).filter(k=>typeof k==='number'&&k!==d).sort((x,y)=>x-y),near=ks.filter(k=>k<d).at(-1)??ks[0],g=near==null?null:jpg(await get('shot',near));
+ try{const buf=await camera(`Day ${d}`,g);if(buf)await store(buf)}catch(e){
+  const s=sheet(`<h1>The camera didn’t open</h1><p style="margin-top:12px">${e?.name==='NotAllowedError'?'Redline needs permission to use the camera. On iPhone, look in Settings, Apps, Safari, Camera, and choose Ask or Allow.':'Another app may be using it.'}</p><div class="btns"><button class="btn" id="pc">Use the phone’s camera instead</button></div>`);$('#pc',s).onclick=()=>pick('user')}
+ finally{if(g)URL.revokeObjectURL(g)}}
+function shotMenu(d){const s=sheet(`<h1>Day ${d} photo</h1><div style="margin-top:12px">${[['tp',I.cam,'Take a photo','With a self-timer, and your last photo to line up with'],['tl',I.pic,'Choose from my photos','One you’ve already taken']].map(([id,ic,t,x])=>`<button class="setrow go" id="${id}"><span style="display:flex;align-items:center;gap:16px"><span class="thumb mark">${ic}</span><span><h3>${t}</h3><span class="soft small">${x}</span></span></span>${I.fwd}</button>`).join('')}</div><p class="soft small" style="margin-top:16px">Photos stay in Redline on this phone. They aren’t uploaded or added to your camera roll.</p>`);
+ $('#tp',s).onclick=()=>addShot(d);$('#tl',s).onclick=()=>addShot(d,true)}
 async function shot(d){
- const add=()=>pickFile('image/*',async f=>{try{const u=URL.createObjectURL(f),i=new Image();i.src=u;await i.decode();const k=Math.min(1,1400/Math.max(i.width,i.height)),c=document.createElement('canvas');c.width=i.width*k;c.height=i.height*k;c.getContext('2d').drawImage(i,0,0,c.width,c.height);URL.revokeObjectURL(u);
-  const b=await new Promise(r=>c.toBlob(r,'image/jpeg',.85));await put('shot',d,await b.arrayBuffer());closeAll();render(1);toast(`Day ${d} photo saved`)}catch{toast('That photo could not be opened. Try another one.')}});
- const b=await get('shot',d);if(!b)return add();
+ const b=await get('shot',d);if(!b)return shotMenu(d);
  const first=(await keys('shot')).filter(k=>typeof k==='number').sort((a,b)=>a-b)[0],fb=first<d?await get('shot',first):null,u=x=>URL.createObjectURL(new Blob([x],{type:'image/jpeg'}));
  const s=sheet(`<h1>${fb?`Day ${first} to day ${d}`:`Day ${d}`}</h1>${fb?`<div class="cmp" style="--x:50%"><img alt="Day ${d}" src="${u(b)}"><img alt="Day ${first}" src="${u(fb)}"><input type="range" min="0" max="100" value="50" aria-label="Slide between day ${first} and day ${d}"></div><p class="soft small" style="margin-top:8px">Drag across the photo. Day ${first} is on the left. Same spot, light and pose each week makes this work best.</p>`:`<img class="card-scan" alt="Day ${d}" src="${u(b)}">`}<div class="btns"><button class="btn alt" id="rp">Replace photo</button><button class="btn line" id="dl">Delete photo</button></div>`);
  const rg=$('.cmp input',s);if(rg)rg.oninput=()=>rg.parentNode.style.setProperty('--x',rg.value+'%');
- $('#rp',s).onclick=add;$('#dl',s).onclick=async()=>{await del('shot',d);closeAll();render(1);toast(`Day ${d} photo deleted`,async()=>{await put('shot',d,b);render(1)})}}
+ $('#rp',s).onclick=()=>shotMenu(d);$('#dl',s).onclick=async()=>{await del('shot',d);closeAll();render(1);toast(`Day ${d} photo deleted`,async()=>{await put('shot',d,b);render(1)})}}
 
 // ---------- Reminders
 const DN=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
