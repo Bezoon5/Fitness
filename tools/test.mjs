@@ -23,6 +23,10 @@ assert.equal(pack.abs.length,11);assert.equal(P.absFor(70,pack.abs).set.week,10)
 for(const rope of[true,false])for(const knees of[true,false])for(const w of[...pack.workouts,...pack.abs]){const a=C.adapt(w,{rope,knees});for(const x of a.sets?a.sets.flatMap(s=>s.items):a.items){assert.ok(MOVES[x.n],x.n);if(!rope)assert.ok(!/Rope|Whips|Slams$/.test(x.n)||['Overhead Slams','Side to Side Slams'].includes(x.n),x.n);if(knees)assert.ok(!/^(Burpees|Jump|High Knees|Run|Jog)/.test(x.n),x.n)}}
 for(const x of[...C.WARM.items,...C.COOL.items])assert.ok(MOVES[x.n],x.n);for(const k in LEVELS)assert.ok(MOVES[k],k);
 assert.deepEqual(C.timers('Bake for 15-20 minutes, then rest for 5 minutes at 180°C').map(x=>[x.label,x.secs]),[['15 to 20 min',900],['5 min',300]]);
+// go-to meals and own recipes
+{const pk=C.mix({...pack,recipes:[...pack.recipes]},[{id:'my-oats',title:'Oats',type:'snack',n:1,ing:['40g of oats','1 scoop of vanilla protein powder'],steps:['Make this the night before.']}]);const S={style:'full',skip:'',water:4,start:'2027-01-04',log:{},fav:{},plan:{3:['thai-fruit-skewers',null,null,null,null,null]},goto:{0:{id:'my-oats',days:[1,2,3,4,5,6]}}};
+ for(let d=1;d<=7;d++)S.plan[d]=P.fillDay(d,S.plan[d],S,pk,[]);assert.deepEqual([1,2,3,4,5,6,7].map(d=>S.plan[d][0]==='my-oats'),[true,true,false,true,true,true,false]);
+ assert.ok(P.shopping(1,7,S,pk).flatMap(x=>x[1]).find(e=>e.t==='Protein powder'));assert.ok(C.tonight(S,pk,3).some(x=>x.id==='my-oats'));S.style='shake';S.plan={};S.plan[1]=P.fillDay(1,null,S,pk,[]);assert.equal(S.plan[1][0],'my-oats');assert.equal(S.plan[1][3],'shake')}
 // pauses: dates move, days map back, calendar splits
 P.setPauses([{day:10,n:3}]);const st='2027-01-04';assert.equal(+P.dateOf(st,9),+new Date(2027,0,12));assert.equal(+P.dateOf(st,10),+new Date(2027,0,16));
 for(let d=1;d<=76;d++)assert.equal(P.dayOf(st,P.dateOf(st,d)),d);assert.equal(P.dayOf(st,new Date(2027,0,13)),10);assert.equal(P.pauseLeft(st,new Date(2027,0,13)),3);assert.equal(P.pauseLeft(st,new Date(2027,0,15)),1);assert.equal(P.pauseLeft(st,new Date(2027,0,16)),0);
