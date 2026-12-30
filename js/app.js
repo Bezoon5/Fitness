@@ -5,7 +5,7 @@ import * as C from './coach.js';
 import {cook} from './cook.js';
 import {play} from './player.js';
 import * as P from './plan.js';
-const VERSION='1.4.0';
+const VERSION='1.5.0';
 const $=(q,r=document)=>r.querySelector(q),$$=(q,r=document)=>[...r.querySelectorAll(q)];
 const view=$('#view'),tabs=$('#tabs'),sheets=$('#sheet-root');
 let pack=null,tab='today',day=1,foodTab='plan',filter={type:'all',phase:0,kind:'all',q:''},shopFrom=null,shopLen=7,newVersion=false,peek=false;
@@ -349,41 +349,44 @@ const fired=new Set();setInterval(async()=>{if(!S.alerts||!pack||!('Notification
 
 // ---------- Settings
 function setup(){settings(true)}
-function settings(first){first=first===true;
- const s=sheet(''),m=x=>{const[p,q]=x.split(':');return p*60+ +q},go=(id,t,sub)=>`<button class="setrow go" id="${id}"><span><h3>${t}</h3><span class="soft small">${sub}</span></span>${I.fwd}</button>`;
- const start=()=>`<label class="f">Day 1<small>Mondays line up with the Friday photo days</small><input type="date" id="sd" value="${S.start}"></label>
+const goRow=(id,t,sub)=>`<button class="setrow go" id="${id}"><span><h3>${t}</h3><span class="soft small">${esc(sub)}</span></span>${I.fwd}</button>`;
+const swRow=(k,t,sub)=>`<div class="setrow"><span><h3>${t}</h3><span class="soft small">${sub}</span></span>${sw(k,S[k],t)}</div>`;
+// Form pieces shared by first-time setup and the submenus
+const SET={
+ start:()=>`<label class="f">Day 1<small>Mondays line up with the Friday photo days</small><input type="date" id="sd" value="${S.start}"></label>
  <label class="f">Eating style<select id="sy"><option value="full">3 meals and 3 snacks</option><option value="shake" ${S.style==='shake'?'selected':''}>2 shakes, 2 meals and 2 snacks</option></select></label>
- <label class="f">Daily water<small>The plan suggests 3 litres for women and 4 for men</small><select id="wa">${[2,2.5,3,3.5,4].map(x=>`<option value="${x}" ${S.water===x?'selected':''}>${x} litres</option>`).join('')}</select></label>`;
- const planning=()=>`<label class="f">Protein bars<small>How many snacks a week the planner can fill with a bar. You can always add one yourself</small><select id="br">${[0,1,2,3,4,5,6,7].map(x=>`<option value="${x}" ${S.bars===x?'selected':''}>${x||'None'}${x?' a week':''}</option>`).join('')}</select></label>
- <label class="f">Leave out these ingredients<small>Separate with commas. Meal planning skips recipes that mention them, but always check labels for allergies</small><input type="text" id="sk" value="${esc(S.skip)}" placeholder="mushroom, prawn"></label>`;
- const times=()=>{const bad=S.times.slice(1).some((t,i)=>{const g=m(t)-m(S.times[i]);return g<120||g>240});return slots().map((t,i)=>`<div class="setrow"><span>${nm[t]}</span><input type="time" data-tm="${i}" value="${S.times[i]}" aria-label="${nm[t]} ${i+1} time"></div>`).join('')+(bad?'<div class="note">The plan asks for 2 to 4 hours between each one. At least one gap is outside that.</div>':'')};
- const d=()=>{const y=s.scrollTop;$('.body',s).innerHTML=first?`<h1>Set your start</h1>${start()}${planning()}<h2>Meal times</h2>${times()}<div class="btns"><button class="btn" id="ok">Start with these</button></div>`:
- `<h1>Settings</h1><section class="appbox"><img src="icons/icon-192.png" alt="" width="56" height="56"><span><h3>Redline ${VERSION}</h3><span class="soft small" id="us" role="status">${newVersion?'A new version is ready':'Check whether there’s a newer version'}</span></span></section><div class="btns" style="margin-top:10px"><button class="btn ${newVersion?'':'alt'}" id="cu">${newVersion?'Update now':'Check for updates'}</button></div>
- <div class="setrow" style="margin-top:12px"><span><h3>Title screen</h3><span class="soft small">Shows your progress when you open the app</span></span>${sw('ttl',S.title,'Title screen when opening')}</div>
- <h2>Your plan</h2>${start()}<h2>Meal planning</h2><div class="setrow"><span><h3>Plan from every stage</h3><span class="soft small">Off keeps planning to each phase’s recipes</span></span>${sw('any2',S.anyStage,'Plan from every stage')}</div>${planning()}
- ${go('gl','Go-to meals','Foods you have at the same time most days')}
- <h2>Meal times</h2>${times()}
- <h2>Reminders and training</h2>${go('ps','Pause the plan','For illness, holidays or a hectic week')}${go('rm','Reminders','Alerts for workouts, meals, water and photos')}${go('co','Challenge order','Match the order your group used')}${go('dr','Daily rules','What the plan asks for each day')}
- <h2>Your data</h2>${go('bk','Save a backup','Your plan, ticks and measurements, not photos')}${go('rs','Restore a backup','Replaces what’s in the app now')}${go('np','Load a programme file','For new recipes or workouts. Your ticks stay')}
- <p class="soft small" style="margin-top:14px">Everything is stored on this phone. Deleting the app deletes it, so save a backup now and then.</p>`;
- s.scrollTop=y;
- $('#sd',s).onchange=e=>{if(!e.target.value)return;S.start=e.target.value;save();day=clamp(today());render()};
- $('#sy',s).onchange=e=>{S.style=e.target.value;for(const k in S.plan)S.plan[k]=P.SLOTS[S.style].map((t,i)=>S.plan[k][i]==='skip'?'skip':t==='shake'?'shake':S.plan[k][i]==='bar'&&t==='snack'?'bar':S.plan[k][i]&&S.plan[k][i]!=='shake'&&rec(S.plan[k][i])?.type===t?S.plan[k][i]:null);save();d();render()};
- $('#wa',s).onchange=e=>{S.water=+e.target.value;save();render(1)};$('#br',s).onchange=e=>{S.bars=+e.target.value;save()};$('#sk',s).onchange=e=>{S.skip=e.target.value;save()};
- $$('[data-tm]',s).forEach(x=>x.onchange=()=>{if(x.value){S.times[+x.dataset.tm]=x.value;save();d();render(1)}});
- if(first){$('#ok',s).onclick=()=>{closeAll();render()};return}
- $('#cu',s).onclick=async e=>{const b=e.currentTarget,u=$('#us',s);if(newVersion)return update();b.disabled=true;b.textContent='Checking…';
+ <label class="f">Daily water<small>The plan suggests 3 litres for women and 4 for men</small><select id="wa">${[2,2.5,3,3.5,4].map(x=>`<option value="${x}" ${S.water===x?'selected':''}>${x} litres</option>`).join('')}</select></label>`,
+ planning:()=>`<label class="f">Protein bars<small>How many snacks a week the planner can fill with a bar. You can always add one yourself</small><select id="br">${[0,1,2,3,4,5,6,7].map(x=>`<option value="${x}" ${S.bars===x?'selected':''}>${x||'None'}${x?' a week':''}</option>`).join('')}</select></label>
+ <label class="f">Leave out these ingredients<small>Separate with commas. Meal planning skips recipes that mention them, but always check labels for allergies</small><input type="text" id="sk" value="${esc(S.skip)}" placeholder="mushroom, prawn"></label>`,
+ times:()=>{const m=x=>{const[p,q]=x.split(':');return p*60+ +q},bad=S.times.slice(1).some((t,i)=>{const g=m(t)-m(S.times[i]);return g<120||g>240});return slots().map((t,i)=>`<div class="setrow"><span>${nm[t]}</span><input type="time" data-tm="${i}" value="${S.times[i]}" aria-label="${nm[t]} ${i+1} time"></div>`).join('')+(bad?'<div class="note">The plan asks for 2 to 4 hours between each one. At least one gap is outside that.</div>':'')}};
+function wireSet(s,again){const on=(q,ev,f)=>{const e=$(q,s);if(e)e[ev]=f};
+ on('#sd','onchange',e=>{if(!e.target.value)return;S.start=e.target.value;save();day=clamp(today());render()});
+ on('#sy','onchange',e=>{S.style=e.target.value;for(const k in S.plan)S.plan[k]=P.SLOTS[S.style].map((t,i)=>S.plan[k][i]==='skip'?'skip':t==='shake'?'shake':S.plan[k][i]==='bar'&&t==='snack'?'bar':S.plan[k][i]&&S.plan[k][i]!=='shake'&&rec(S.plan[k][i])?.type===t?S.plan[k][i]:null);save();again();render()});
+ on('#wa','onchange',e=>{S.water=+e.target.value;save();render(1)});on('#br','onchange',e=>{S.bars=+e.target.value;save()});on('#sk','onchange',e=>{S.skip=e.target.value;save()});
+ $$('[data-tm]',s).forEach(x=>x.onchange=()=>{if(x.value){S.times[+x.dataset.tm]=x.value;save();again();render(1)}});
+ $$('.sw[data-sw]',s).forEach(b=>b.onclick=()=>{const k=b.dataset.sw;S[k]=!S[k];save();again();render(1)})}
+// A submenu: redraws itself after a change, and again when a page opened from it closes
+function submenu(title,html,links={}){const s=sheet(''),d=()=>{const y=s.scrollTop;$('.body',s).innerHTML=`<h1>${title}</h1>${html()}`;s.scrollTop=y;wireSet(s,d);for(const id in links)if($('#'+id,s))$('#'+id,s).onclick=links[id]};s._draw=d;d();return s}
+const SUB={
+ plan:()=>submenu('Your plan',()=>SET.start()+`<div style="margin-top:16px">${goRow('ps','Pause the plan','For illness, holidays or a hectic week')}</div>`,{ps:pauseSheet}),
+ food:()=>submenu('Food',()=>`<div style="margin-top:10px">${goRow('mt','Meal times',S.times.join(', '))}${goRow('gl','Go-to meals',Object.values(S.goto).map(g=>rec(g.id)?.title).filter(Boolean).join(', ')||'None yet')}${swRow('anyStage','Plan from every stage','Off keeps planning to each phase’s recipes')}</div>${SET.planning()}`,{mt:()=>submenu('Meal times',()=>`<div style="margin-top:10px">${SET.times()}</div>`),gl:gotoList}),
+ train:()=>submenu('Training',()=>`<div style="margin-top:10px">${swRow('warm','Warm up first','Four minutes, plus an optional cool-down')}${swRow('rope','I have a battle rope','Off swaps in moves you can do without one')}${swRow('knees','Go easy on my knees','Swaps jumps, deep squats and running for gentler moves')}${goRow('co','Challenge order','Match the order your group used')}</div>`,{co:reorder}),
+ data:()=>submenu('Your data',()=>`<p class="soft" style="margin:8px 0 10px">Everything is stored on this phone. Deleting the app deletes it, so save a backup now and then.</p>${goRow('bk','Save a backup','Your plan, ticks, recipes and measurements, not photos')}${goRow('rs','Restore a backup','Replaces what’s in the app now')}${goRow('np','Load a programme file','For new recipes or workouts. Your ticks stay')}`,{np:pickPack,
+  bk:()=>sendFile(`redline-backup-${iso(new Date())}.json`,JSON.stringify({format:'redline-backup',state:S}),'application/json'),
+  rs:()=>pickFile('',async f=>{try{const x=JSON.parse(await f.text());if(x.format!=='redline-backup'||!x.state?.start)throw 0;if(!confirm('Replace everything in the app with this backup?'))return;replaceState(x.state);sync();C.mix(pack,S.mine);day=clamp(today());closeAll();render();toast('Backup restored')}catch{toast('That is not a Redline backup file')}})})};
+function settings(first){
+ if(first===true){const s=sheet(''),d=()=>{const y=s.scrollTop;$('.body',s).innerHTML=`<h1>Set your start</h1>${SET.start()}${SET.planning()}<h2>Meal times</h2>${SET.times()}<div class="btns"><button class="btn" id="ok">Start with these</button></div>`;s.scrollTop=y;wireSet(s,d);$('#ok',s).onclick=()=>{closeAll();render()}};return d()}
+ const rem=()=>[['abs','abs'],['ch','challenges'],['meals','meals'],['water','water'],['vit','supplements'],['photo','photos']].filter(x=>S.rem[x[0]]).map(x=>x[1]).join(', '),cap=x=>x&&x[0].toUpperCase()+x.slice(1);
+ const s=submenu('Settings',()=>`<section class="appbox"><img src="icons/icon-192.png" alt="" width="56" height="56"><span><h3>Redline ${VERSION}</h3><span class="soft small" id="us" role="status">${newVersion?'A new version is ready':'Check whether there’s a newer version'}</span></span></section><div class="btns" style="margin:10px 0 18px"><button class="btn ${newVersion?'':'alt'}" id="cu">${newVersion?'Update now':'Check for updates'}</button></div>
+ ${goRow('m1','Your plan',`Day 1 is ${nice(1,{day:'numeric',month:'long'})}, ${S.water} litres of water a day`)}${goRow('m2','Food',[S.style==='shake'?'2 shakes, 2 meals, 2 snacks':'3 meals, 3 snacks',S.bars?`${S.bars} protein bar${S.bars>1?'s':''} a week`:'',S.skip.trim()?`no ${S.skip.trim()}`:''].filter(Boolean).join(', '))}${goRow('m3','Training',cap([S.warm?'warm-up on':'warm-up off',S.rope?'':'no battle rope',S.knees?'easy on knees':''].filter(Boolean).join(', ')))}${goRow('m4','Reminders',cap(rem())||'None chosen')}${goRow('m5','Daily rules','What the plan asks for each day')}${goRow('m6','Your data','Backups and programme files')}${swRow('title','Title screen','Shows your progress when you open the app')}`,
+ {m1:SUB.plan,m2:SUB.food,m3:SUB.train,m4:reminders,m5:rulesSheet,m6:SUB.data,cu:async e=>{const b=e.currentTarget,u=$('#us',s);if(newVersion)return update();b.disabled=true;b.textContent='Checking…';
   try{const v=await latest();if(v!==VERSION){newVersion=true;u.textContent=`Version ${v} is ready`;b.textContent='Update now';b.classList.remove('alt');render(1)}else{u.textContent='You have the latest version';b.textContent='Check for updates'}}
-  catch{u.textContent='Couldn’t check. You need to be online';b.textContent='Try again'}b.disabled=false};
- $('[data-sw=ttl]',s).onclick=()=>{S.title=!S.title;save();d()};
- $('[data-sw=any2]',s).onclick=()=>{S.anyStage=!S.anyStage;save();d();render(1)};
- $('#gl',s).onclick=gotoList;$('#ps',s).onclick=pauseSheet;$('#rm',s).onclick=reminders;$('#co',s).onclick=reorder;$('#dr',s).onclick=rulesSheet;$('#np',s).onclick=pickPack;$('#bk',s).onclick=()=>sendFile(`redline-backup-${iso(new Date())}.json`,JSON.stringify({format:'redline-backup',state:S}),'application/json');
- $('#rs',s).onclick=()=>pickFile('',async f=>{try{const x=JSON.parse(await f.text());if(x.format!=='redline-backup'||!x.state?.start)throw 0;if(!confirm('Replace everything in the app with this backup?'))return;replaceState(x.state);sync();C.mix(pack,S.mine);day=clamp(today());closeAll();render();toast('Backup restored')}catch{toast('That is not a Redline backup file')}})};d()}
+  catch{u.textContent='Couldn’t check. You need to be online';b.textContent='Try again'}b.disabled=false}})}
 
 // ---------- Sheets
 const lock=()=>document.body.style.overflow=sheets.children.length?'hidden':'';
 function sheet(html){const el=document.createElement('div'),from=document.activeElement;el.className='sheet';el.setAttribute('role','dialog');el.setAttribute('aria-modal','true');el.innerHTML=`<div class="in"><div class="bar"><button class="icon" aria-label="Close">${I.back}</button></div><div class="body">${html}</div></div>`;
- el._close=()=>{el.remove();lock();from?.focus?.({preventScroll:true})};$('.bar button',el).onclick=el._close;sheets.append(el);lock();pics(el);$('.bar button',el).focus({preventScroll:true});return el}
+ el._close=()=>{const under=el.previousElementSibling;el.remove();under?._draw?.();lock();(from?.isConnected?from:under&&$('.bar button',under))?.focus?.({preventScroll:true})};$('.bar button',el).onclick=el._close;sheets.append(el);lock();pics(el);$('.bar button',el).focus({preventScroll:true});return el}
 const closeAll=()=>{sheets.innerHTML='';lock()};
 addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#player-root').children.length)($('#title')||sheets.lastElementChild)?._close()});
 
