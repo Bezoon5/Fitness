@@ -8,6 +8,7 @@ export const I={
  x:s('<path d="M5 5l14 14M19 5L5 19"/>'),back:s('<path d="M15 4l-8 8 8 8"/>'),fwd:s('<path d="M9 4l8 8-8 8"/>'),
  check:s('<path d="M5 12.5l4.5 4.5L19 7"/>'),gear:s('<path d="M4 7h9M18.5 7H20M4 17h1.5M11 17h9"/><circle cx="15.7" cy="7" r="2.6"/><circle cx="8.3" cy="17" r="2.6"/>'),
  bell:s('<path d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 1.5h-15zM10 21h4"/>'),
+ shake:s('<path d="M7 8h10l-1.2 12.5H8.2zM6 8l1-3.5h10L18 8M13 4.5L14.5 1.5"/>'),bar:s('<rect x="2.5" y="8" width="19" height="8" rx="2"/><path d="M7 8v8M17 8v8"/>'),skip:s('<circle cx="12" cy="12" r="8.5"/><path d="M6 18L18 6"/>'),
  minus:s('<path d="M5 12h14"/>'),plus:s('<path d="M12 5v14M5 12h14"/>'),
  vol:s('<path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5zM15.5 9a4.5 4.5 0 0 1 0 6M18 6.5a8 8 0 0 1 0 11"/>'),mute:s('<path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5zM16 9.5l5 5M21 9.5l-5 5"/>')};
 export const esc=t=>String(t??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));

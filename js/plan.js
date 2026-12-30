@@ -15,18 +15,20 @@ export function allowed(r,d,pack){
  if(p===2)return r.phases.some(x=>x===1||x===2);
  if(p===4&&r.type==='meal')return r.phases.includes(4)||(r.phases.includes(3)&&!r.not4);
  return r.phases.includes(p)}
+export const usable=(r,d,S,pack)=>r.type!=='side'&&(S.anyStage||allowed(r,d,pack));
 export const skips=(r,skip)=>{const w=(skip||'').toLowerCase().split(',').map(s=>s.trim()).filter(Boolean);if(!w.length)return false;
  const t=(r.title+' '+r.ingredients.map(i=>i.t||'').join(' ')).toLowerCase();return w.some(x=>t.includes(x))};
 // The last meal of one day becomes the first meal of the next when the recipe serves two or more.
 export function fillDay(d,cur,S,pack,recent,rnd=Math.random){
  const slots=SLOTS[S.style],out=slots.map((t,i)=>cur?.[i]||null),by=id=>pack.recipes.find(r=>r.id===id);
  const M=slots.map((t,i)=>t==='meal'?i:-1).filter(i=>i>=0),prev=by(S.plan[d-1]?.[M.at(-1)]);
- if(!out[M[0]]&&prev&&prev.n>1&&allowed(prev,d,pack)&&!skips(prev,S.skip)&&!out.includes(prev.id)&&!(prev.bread&&out.some(id=>id&&by(id)?.bread))&&S.plan[d-1][M[0]]!==prev.id){out[M[0]]=prev.id;recent.push(prev.id)}
+ if(!out[M[0]]&&prev&&prev.n>1&&usable(prev,d,S,pack)&&!skips(prev,S.skip)&&!out.includes(prev.id)&&!(prev.bread&&out.some(id=>id&&by(id)?.bread))&&S.plan[d-1][M[0]]!==prev.id){out[M[0]]=prev.id;recent.push(prev.id)}
  slots.forEach((t,i)=>{
-  if(t==='shake'){out[i]='shake';return}
-  if(out[i]&&out[i]!=='shake')return;out[i]=null;
+  if(out[i])return;if(t==='shake'){out[i]='shake';return}
+  if(t==='snack'&&i===1&&S.bars&&!out.includes('bar')){const w=Math.floor((d-1)/7)*7,end=Math.min(DAYS,w+7);let n=0;for(let x=w+1;x<=end;x++)if(x!==d)n+=(S.plan[x]||[]).filter(y=>y==='bar').length;
+   if(n<S.bars&&rnd()<(S.bars-n)/(end-d+1)){out[i]='bar';return}}
   const bread=out.some(id=>id&&by(id)?.bread);
-  let c=pack.recipes.filter(r=>r.type===t&&allowed(r,d,pack)&&!skips(r,S.skip)&&!out.includes(r.id)&&!(bread&&r.bread));
+  let c=pack.recipes.filter(r=>r.type===t&&usable(r,d,S,pack)&&!skips(r,S.skip)&&!out.includes(r.id)&&!(bread&&r.bread));
   const least=Math.min(...c.map(r=>recent.filter(x=>x===r.id).length));
   c=c.filter(r=>recent.filter(x=>x===r.id).length===least);
   if(c.length){out[i]=c[Math.floor(rnd()*c.length)].id;recent.push(out[i])}});
@@ -74,9 +76,11 @@ export function shopping(from,to,S,pack){
    const sm=/see (accompaniments|page)|^a small handful of coleslaw/i.test(t);const side=sm?pack.recipes.find(x=>x.type==='side'&&t.toLowerCase().replace('tzatsiki','tzatziki').includes(x.title.toLowerCase().replace(/[‘’]/g,'').split(' ').at(-1))):null;
    const p=side?['Sides to make',side.title]:product(t)||['Everything else',t];const k=p[1].toLowerCase();
    const e=m.get(k)||{k,t:p[1],aisle:p[0],sum:{},some:false,for:new Set()};const a=side?null:amount(t);if(a)e.sum[a.u]=(e.sum[a.u]||0)+a.n*batches;else e.some=true;e.for.add(r.title+(batches>1?` (make ${batches} batches)`:''));m.set(k,e)})});
+ if(use.get('bar'))m.set('protein bars',{k:'protein bars',t:'Protein bars',aisle:N,sum:{'':use.get('bar')},some:false,for:new Set(['Snacks'])});
  m.forEach(e=>{const L=Object.entries(e.sum).map(([u,n])=>say(n,u));e.qty=L.length?L.join(' + ')+(e.some?' + a little extra':''):e.aisle==='Sides to make'?'':'a little'});
  return[...AISLE_ORDER,'Everything else','Sides to make'].map(a=>[a,[...m.values()].filter(e=>e.aisle===a).sort((x,y)=>x.t.localeCompare(y.t))]).filter(x=>x[1].length)}
-export function score(l,d,water){if(!l)return 0;const m=(l.m||[]).filter(Boolean).length;return(m+((l.w||0)>=water*1000?1:0)+(l.vit?1:0)+(l.abs||l.ch?1:0))/9}
+// A skipped slot leaves the day's total, so it neither helps nor hurts.
+export function score(l,d,water,plan=[]){if(!l)return 0;const sk=i=>plan?.[i]==='skip',m=(l.m||[]).filter((x,i)=>x&&!sk(i)).length,n=6-[0,1,2,3,4,5].filter(sk).length;return(m+((l.w||0)>=water*1000?1:0)+(l.vit?1:0)+(l.abs||l.ch?1:0))/(n+3)}
 // Calendar file with alarms, in the phone's own local time
 const p2=n=>String(n).padStart(2,'0');
 export function ics(S,pack,from=1){
