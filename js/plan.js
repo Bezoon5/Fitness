@@ -87,7 +87,8 @@ export function shopping(from,to,S,pack){
  m.forEach(e=>{const L=Object.entries(e.sum).map(([u,n])=>say(n,u));e.qty=L.length?L.join(' + ')+(e.some?' + a little extra':''):e.aisle==='Sides to make'?'':'a little'});
  return[...AISLE_ORDER,'Everything else','Sides to make'].map(a=>[a,[...m.values()].filter(e=>e.aisle===a).sort((x,y)=>x.t.localeCompare(y.t))]).filter(x=>x[1].length)}
 // A skipped slot leaves the day's total, so it neither helps nor hurts.
-export function score(l,d,water,plan=[]){if(!l)return 0;const sk=i=>plan?.[i]==='skip',m=(l.m||[]).filter((x,i)=>x&&!sk(i)).length,n=6-[0,1,2,3,4,5].filter(sk).length;return(m+((l.w||0)>=water*1000?1:0)+(l.vit?1:0)+(l.abs||l.ch?1:0))/(n+3)}
+export function count(l,d,water,plan=[]){const sk=i=>plan?.[i]==='skip',m=(l?.m||[]).filter((x,i)=>x&&!sk(i)).length;return{done:m+((l?.w||0)>=water*1000?1:0)+(l?.vit?1:0)+(l?.abs||l?.ch?1:0),all:9-[0,1,2,3,4,5].filter(sk).length}}
+export function score(l,d,water,plan=[]){if(!l)return 0;const c=count(l,d,water,plan);return c.done/c.all}
 // Calendar file with alarms, in the phone's own local time
 const p2=n=>String(n).padStart(2,'0');
 export function ics(S,pack,from=1){

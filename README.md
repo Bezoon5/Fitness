@@ -36,4 +36,6 @@ Everything is stored on the phone and works offline. Use **Settings > Save a bac
 
 Change the version in `version.json`, `js/app.js` and `sw.js` together, then merge to `main`. The app shows an update banner.
 
+Design rules (colour, spacing, type and behaviour) are in [DESIGN.md](DESIGN.md).
+
 Run it locally with `python3 -m http.server`. Test the plan logic with `node tools/test.mjs path/to/programme.redline.json`.
