@@ -20,17 +20,17 @@ The programme file holds the recipes, photos and workouts. **It is deliberately 
 
 ## What it does
 
-- **Title screen**: today, this week and the plan so far at a glance, plus a progress picture to share.
+- **Title screen**: today, this week and the plan so far at a glance, one-tap ticks for the next meal and water, plus a progress picture to share.
 - **Today**: six meals with times, water, abs, the week's challenge, tonight's prep for tomorrow, and an optional energy, sleep and mood check-in.
 - **Train**: guided timers with a warm-up, cool-down and voice cues, easier and harder versions, no-rope and knee-friendly swaps, and best times to beat.
-- **Food**: a one-tap planner, prep mode, step-by-step cook mode with timers, favourites, go-to meals, your own recipes, eating out, "use what I have", skipping and protein bars.
-- **Shop**: one list from your plan, meals you pick and your own items, with repeats added together. Send it to WhatsApp, Notes or any app, or as a picture.
-- **Progress**: streak, weekly reviews, trends, measurements and a before-and-after photo slider, with a built-in camera that lines up each pose.
-- **Life happens**: pause for illness or holidays, or pick up where you left off after missed days.
+- **Food**: plan a week in one go (busy days, meals, shopping, batch cooking), a one-tap planner, prep mode, step-by-step cook mode with timers, favourites, go-to meals, your own recipes, eating out, "use what I have", skipping and protein bars.
+- **Shop**: one list from your plan, meals you pick and your own items, with repeats added together. Staples you always have stay off it, and the aisles follow your supermarket. Send it to WhatsApp, Notes or any app, or as a picture.
+- **Progress**: streak, weekly reviews, trends, measurements and a before-and-after photo slider, with a built-in camera that lines up each pose, and a short film of your photos.
+- **Life happens**: a Struggling button for cravings and flat days, your own reason for starting, pause for illness or holidays, or pick up where you left off after missed days.
 - **After day 76**: a lasting five days on, weekends off routine.
 - **Reminders**: a calendar file with alerts, so they fire when the app is closed.
 
-Everything is stored on the phone and works offline. Use **Settings > Save a backup** now and then.
+Everything is stored on the phone and works offline. Use **Settings > Your data > Save a backup** now and then. It includes your photos, so keep the file somewhere private.
 
 ## Releasing an update
 
