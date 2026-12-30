@@ -29,7 +29,7 @@ The programme file holds the recipes, photos and workouts. **It is deliberately 
 - **Progress**: streak, weekly reviews, trends, measurements and a before-and-after photo slider, with a built-in camera that lines up each pose, and a short film of your photos.
 - **Life happens**: a Struggling button for cravings and flat days, your own reason for starting, pause for illness or holidays, or pick up where you left off after missed days.
 - **After day 76**: a lasting five days on, weekends off routine.
-- **Calories** (optional): recipes estimated from their ingredients, anything else estimated from what you type, tea and coffee with milk, alcohol with units, a fruit list with sizes, a daily guide from your height, age and weight, and Fitbit screenshots read on the phone.
+- **Calories** (optional): recipes estimated from their ingredients, anything else estimated from what you type, tea and coffee with milk, alcohol with units, food labels read from a photo, protein, carbs and fat with a plain explanation, a fat-free yogurt swap, a fruit list with sizes, a daily guide from your height, age and weight, and Fitbit screenshots read on the phone.
 - **Reminders**: a calendar file with alerts, so they fire when the app is closed.
 
 Everything is stored on the phone and works offline. Use **Settings > Your data > Save a backup** now and then. It includes your photos, so keep the file somewhere private.

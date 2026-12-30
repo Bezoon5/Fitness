@@ -65,6 +65,9 @@ const PRODUCTS=[
  [G,'Quinoa',/quinoa/],[G,'Bulgur wheat',/bulgur/],[G,'Oats',/oats/],[G,'Rice cakes',/rice cake/],[G,'Rice noodles',/noodle/],[G,'Ryvita',/ryvita/],[G,'Rye bread',/rye/],[G,'Wholemeal wraps',/wrap|tortilla/],[G,'Wholemeal pittas',/pitta/],[G,'Wholemeal flatbreads',/flatbread/],[G,'Couscous',/cous/],[G,'Nori sheets',/nori/],[G,'Flour',/flour/],[G,'Baking powder',/baking/],[G,'Coffee',/coffee/],
  [N,'Chia seeds',/chia/],[N,'Sesame seeds',/sesame/],[N,'Flaxseed',/flax|linseed/],[N,'Mixed seeds',/seeds/],[N,'Flaked almonds',/flaked almond/],[N,'Almonds',/almond/],[N,'Hazelnuts',/hazelnut/],[N,'Walnuts',/walnut/],[N,'Pecans',/pecan/],[N,'Cashews',/cashew/],[N,'Pistachios',/pistachio/],[N,'Peanuts',/peanut/],[N,'Desiccated coconut',/coconut/],[N,'Raw cacao',/cacao|cocoa/],[N,'Honey',/honey/]];
 export const product=t=>{const s=t.toLowerCase();return PRODUCTS.find(p=>p[2].test(s.replace(/\(.*?\)/g,' ')))||PRODUCTS.find(p=>p[2].test(s))};
+// Lines that mean dairy Greek yogurt, and how they read with the fat-free kind
+export const dairyYog=t=>/(full.?fat )?greek yog(h)?urt/i.test(t)&&!/vegan plain/i.test(t)&&!/^[^a-z]*(tablespoons?|teaspoons?|g)? ?(of )?greek-style soya/i.test(t);
+export const yogText=(t,on)=>on&&dairyYog(t)?t.replace(/(full.?fat )?greek yog(h)?urt/i,'fat-free Greek style yogurt'):t;
 const NUM={'½':.5,'¼':.25,'¾':.75,half:.5,a:1,an:1,one:1,two:2};
 export function amount(t){
  const s=t.toLowerCase().replace(/^(zest and juice|juice and zest|juice|zest|squeeze|tiny squeeze|generous squeeze|seeds)( of)? /,'').replace(/^(large|small|big|generous|heaped|level|flat|good|fresh|combined|some) /,'');
@@ -98,6 +101,7 @@ export function shopping(from,to,S,pack,list={plan:true,meals:{},items:[]}){
   const a=side||e.raw?null:amount(t);if(a)e.sum[a.u]=(e.sum[a.u]||0)+a.n*times;else e.some=true;e.for.add(who+(times>1?` (make ${times} times)`:''));m.set(k,e)};
  make.forEach((n,r)=>r.ingredients.forEach(i=>add(i.t,r.title,n)));list.items.forEach(t=>add(t,'Added by you',1));
  if(use.get('bar'))m.set('protein bars',{k:'protein bars',t:'Protein bars',aisle:N,sum:{'':use.get('bar')},for:new Set(['Snacks'])});
+ if(S.lite){const y=m.get('greek yogurt (or soya)');if(y)y.t='Fat-free Greek style yogurt'}
  m.forEach(e=>{const L=Object.entries(combine(e.sum,e.t)).filter(([,n])=>n>0).map(([u,n])=>say(n,u));e.qty=L.length?L.join(' + '):e.aisle==='Sides to make'||e.raw||e.for.has('Added by you')&&e.for.size===1?'':'a little'});
  return[...AISLE_ORDER,'Everything else','Sides to make'].map(a=>[a,[...m.values()].filter(e=>e.aisle===a).sort((x,y)=>x.t.localeCompare(y.t))]).filter(x=>x[1].length)}
 // Text for other apps. WhatsApp shows *words* in bold.
