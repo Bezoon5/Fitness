@@ -28,6 +28,7 @@ The programme file holds the recipes, photos and workouts. **It is deliberately 
 - **Progress**: streak, weekly reviews, trends, measurements and a before-and-after photo slider, with a built-in camera that lines up each pose, and a short film of your photos.
 - **Life happens**: a Struggling button for cravings and flat days, your own reason for starting, pause for illness or holidays, or pick up where you left off after missed days.
 - **After day 76**: a lasting five days on, weekends off routine.
+- **Calories** (optional): recipes estimated from their ingredients, a fruit list with sizes, a daily guide from your height, age and weight, and Fitbit screenshots read on the phone.
 - **Reminders**: a calendar file with alerts, so they fire when the app is closed.
 
 Everything is stored on the phone and works offline. Use **Settings > Your data > Save a backup** now and then. It includes your photos, so keep the file somewhere private.
@@ -39,3 +40,5 @@ Change the version in `version.json`, `js/app.js` and `sw.js` together, then mer
 Design rules (colour, spacing, type and behaviour) are in [DESIGN.md](DESIGN.md).
 
 Run it locally with `python3 -m http.server`. Test the plan logic with `node tools/test.mjs path/to/programme.redline.json`.
+
+Calorie figures are estimates. Fruit values come from USDA FoodData Central. Screenshot reading uses [Tesseract.js](https://github.com/naptha/tesseract.js) (Apache 2.0, in `ocr/`).
