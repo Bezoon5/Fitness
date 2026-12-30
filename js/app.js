@@ -1,21 +1,25 @@
 import {S,save,replaceState,get,put,del,keys,importPack,img,clearUrls,iso} from './store.js';
 import {I,esc,toast,dial} from './ui.js';
-import {MOVES} from './moves.js';
+import {MOVES,LEVELS} from './moves.js';
+import * as C from './coach.js';
+import {cook} from './cook.js';
 import {play} from './player.js';
 import * as P from './plan.js';
-const VERSION='1.2.0';
+const VERSION='1.3.0';
 const $=(q,r=document)=>r.querySelector(q),$$=(q,r=document)=>[...r.querySelectorAll(q)];
 const view=$('#view'),tabs=$('#tabs'),sheets=$('#sheet-root');
-let pack=null,tab='today',day=1,foodTab='plan',filter={type:'all',phase:0,kind:'all',q:''},shopFrom=null,shopLen=7,newVersion=false;
+let pack=null,tab='today',day=1,foodTab='plan',filter={type:'all',phase:0,kind:'all',q:''},shopFrom=null,shopLen=7,newVersion=false,peek=false;
+const sync=()=>P.setPauses(S.pauses);sync();
 const clamp=d=>Math.max(1,Math.min(P.DAYS,d)),today=()=>P.dayOf(S.start);
 const lg=d=>S.log[d]||={m:[],w:0};const slots=()=>P.SLOTS[S.style];
 const rec=id=>pack.recipes.find(r=>r.id===id);const order=()=>S.order||pack.order;
 const wk=id=>pack.workouts.find(w=>w.id===id);const chOf=d=>P.challengeNo(d)?wk(order()[P.challengeNo(d)-1]):null;
 const nice=(d,o={weekday:'long',day:'numeric',month:'long'})=>P.dateOf(S.start,d).toLocaleDateString('en-GB',o);
+const absOf=d=>{const x=P.absFor(d,pack.abs);return x.set.choose?{...x,choose:true,set:pack.abs.find(y=>y.week===(S.abs11||10))}:x};
 const mmss=s=>`${Math.floor(s/60)}:${String(s%60).padStart(2,'0')}`;
-const FIXED={shake:['Meal replacement shake',I.shake],bar:['Protein bar',I.bar],skip:['Skipped',I.skip]};
+const FIXED={shake:['Meal replacement shake',I.shake],bar:['Protein bar',I.bar],skip:['Skipped',I.skip],out:['Eating out',I.out]};
 const slotRow=(d,i)=>{const ty=slots()[i],id=S.plan[d]?.[i]||(ty==='shake'?'shake':null),r=id&&!FIXED[id]?rec(id):null;return{ty,id,r,title:r?r.title:FIXED[id]?.[0]||`Choose a ${ty}`,pic:r?pic(r.id,'thumb'):FIXED[id]?`<span class="thumb mark">${FIXED[id][1]}</span>`:''}};
-const openSlot=(d,i)=>{const x=slotRow(d,i);x.r?recipe(x.id,{d,i}):picker(d,i)};
+const openSlot=(d,i)=>{const x=slotRow(d,i);x.r?recipe(x.id,{d,i}):x.id==='out'?outSheet(d,i):picker(d,i)};
 const setSlot=(d,i,v)=>{const p=slots().map((_,j)=>S.plan[d]?.[j]||null);p[i]=v;S.plan[d]=p;if(v==='skip'&&S.log[d]?.m)S.log[d].m[i]=false;save();closeAll();render(1);toast(v==='skip'?`${nm[slots()[i]]} skipped`:v?`${FIXED[v]?.[0]||rec(v).title} added`:'Slot cleared')};
 const nm={snack:'Snack',meal:'Meal',shake:'Shake'};
 const tick=(on,a,l)=>`<button class="tick" role="checkbox" aria-checked="${!!on}" aria-label="${esc(l)}" data-tick="${a}"><i>${I.check}</i></button>`;
@@ -27,8 +31,8 @@ function render(keep){
  const y=scrollY;
  if(!pack){tabs.hidden=true;return welcome()}
  tabs.hidden=false;tabs.innerHTML=TABS.map(([k,l])=>`<button data-tab="${k}" ${tab===k?'aria-current="page"':''}>${I[k]}${l}</button>`).join('');
- $$('button',tabs).forEach(b=>b.onclick=()=>{tab=b.dataset.tab;render();view.focus({preventScroll:true})});
- ({today:vToday,train:vTrain,food:vFood,shop:vShop,progress:vProgress})[tab]();
+ $$('button',tabs).forEach(b=>b.onclick=()=>{tab=b.dataset.tab;peek=false;render();view.focus({preventScroll:true})});
+ ({today:today()>76&&!peek?vKeep:vToday,train:vTrain,food:vFood,shop:vShop,progress:vProgress})[tab]();
  if(newVersion){view.insertAdjacentHTML('afterbegin','<button class="update" id="upd"><span>A new version is ready</span><span>Update now</span></button>');$('#upd').onclick=update}
  pics(view);scrollTo(0,keep?y:0)}
 const head=(t,r='')=>`<div class="top"><h1>${t}</h1><div class="right">${r}<button class="icon" id="gear" aria-label="Settings">${I.gear}</button></div></div>`;
@@ -39,12 +43,12 @@ function welcome(){
  <div class="btns"><button class="btn" id="imp">Load programme file</button></div><p class="soft small" style="margin-top:12px">Choose the file ending in .redline.json. You only do this once.</p></div>`;
  $('#imp').onclick=pickPack}
 function pickFile(accept,cb){const i=document.createElement('input');i.type='file';if(accept)i.accept=accept;i.style.display='none';document.body.append(i);i.onchange=()=>{if(i.files[0])cb(i.files[0]);i.remove()};i.click()}
-function pickPack(){pickFile('',async f=>{toast('Loading your programme…');const first=!pack;try{pack=await importPack(f);clearUrls();day=clamp(today());sheets.innerHTML='';render();toast(`${pack.recipes.length} recipes and ${pack.workouts.length} challenges loaded`);if(first)setup()}catch(e){toast(e.message)}})}
+function pickPack(){pickFile('',async f=>{toast('Loading your programme…');const first=!pack;try{pack=C.repair(await importPack(f));clearUrls();day=clamp(today());sheets.innerHTML='';render();toast(`${pack.recipes.length} recipes and ${pack.workouts.length} challenges loaded`);if(first)setup()}catch(e){toast(e.message)}})}
 
 // ---------- Today
 const score=d=>P.score(S.log[d],d,S.water,S.plan[d]);
 function vToday(){
- const t=today(),l=lg(day),ph=P.phaseOf(day),pl=S.plan[day]||[],ch=chOf(day),ab=P.isAbs(day)?P.absFor(day,pack.abs):null,phz=pack.phases[ph-1];
+ const t=today(),l=lg(day),ph=P.phaseOf(day),pl=S.plan[day]||[],ch=chOf(day),ab=P.isAbs(day)?absOf(day):null,phz=pack.phases[ph-1];
  const now=new Date(),hm=now.getHours()*60+now.getMinutes(),mins=x=>{const[a,b]=x.split(':');return a*60+ +b};
  const next=day===t?slots().findIndex((_,i)=>!l.m[i]&&pl[i]!=='skip'&&mins(S.times[i])>=hm-45):-1;
  const before=t<1?`<p class="soft">Starts ${nice(1)}, in ${1-t} day${t===0?'':'s'}</p>`:t>76?'<p class="soft">All 76 days are behind you</p>':'';
@@ -52,17 +56,19 @@ function vToday(){
  ${dial(score,day,`Day ${day} of 76. Each tick is a day, and the numbers mark weeks.`)}
  <div class="daynav"><button class="icon" id="prev" aria-label="Previous day" ${day===1?'disabled':''}>${I.back}</button><div class="dayhead"><h1>${nice(day)}</h1>${before||`<p class="soft">${day===t?'Today, ':''}week ${P.weekOf(day)} of 11</p>`}</div><button class="icon" id="nxt" aria-label="Next day" ${day===76?'disabled':''}>${I.fwd}</button></div>
  ${day!==clamp(t)?'<div class="btns"><button class="btn alt" id="back">Back to today</button></div>':''}
+ ${todayCards(t)}
  <h2>Eat</h2>${pl.some(Boolean)?'':`<div class="btns" style="margin:0 0 6px"><button class="btn" id="fill">Plan this week’s meals</button></div>`}
  <div>${slots().map((_,i)=>{const x=slotRow(day,i),sk=x.id==='skip';return`<div class="row ${l.m[i]||sk?'done':''} ${i===next?'due':''}"><time>${S.times[i]}</time>${x.pic}<button class="main" data-slot="${i}"><span class="t">${esc(x.title)}</span><span class="s">${i===next?`Next up, ${nm[x.ty].toLowerCase()}`:nm[x.ty]}</span></button>${sk?`<button class="undo" data-un="${i}">Undo</button>`:tick(l.m[i],'m'+i,`${nm[x.ty]} ${i+1} eaten`)}</div>`}).join('')}</div>
  <div class="hrow"><h2>Drink</h2><b>${l.w/1000} of ${S.water} litres</b></div><div class="water"><button class="round" id="wm" aria-label="Remove 250 millilitres">${I.minus}</button><div class="bar" role="progressbar" aria-label="Water" aria-valuemin="0" aria-valuemax="${S.water}" aria-valuenow="${l.w/1000}"><i style="width:${Math.min(100,l.w/S.water/10)}%"></i></div><button class="round" id="wp" aria-label="Add 250 millilitres">${I.plus}</button></div>
  <h2>Train</h2><div>
- ${ab?`<div class="row ${l.abs?'done':''}"><button class="main" data-open="abs"><span class="t">Abs workout</span><span class="s">${ab.set.items.length} exercises${ab.repeat?`, repeating week ${ab.set.week}`:''}</span></button>${tick(l.abs,'abs','Abs workout done')}</div>`:''}
+ ${ab?`<div class="row ${l.abs?'done':''}"><button class="main" data-open="abs"><span class="t">Abs workout</span><span class="s">${ab.set.items.length} exercises${ab.repeat?`, repeating week ${ab.set.week}`:ab.choose?`, week ${ab.set.week}, your pick`:''}</span></button>${tick(l.abs,'abs','Abs workout done')}</div>`:''}
  ${ch?`<div class="row ${l.ch?'done':''}"><button class="main" data-open="${ch.id}"><span class="t">${esc(ch.name)}</span><span class="s">Challenge ${P.challengeNo(day)}. ${esc(ch.summary)}${l.chT?`. Done in ${mmss(l.chT)}`:''}</span></button>${tick(l.ch,'ch','Challenge done')}</div>`:''}
  ${l.ch?`<div class="row ${l.post?'done':''}"><span class="main"><span class="t">Post-workout shake</span><span class="s">Within 30 minutes, on top of your six</span></span>${tick(l.post,'post','Post-workout shake had')}</div>`:''}
  <div class="row ${l.vit?'done':''}"><span class="main"><span class="t">Supplements</span><span class="s">Multivitamin, omega 3, B12</span></span>${tick(l.vit,'vit','Supplements taken')}</div>
  ${P.isPhoto(day)?`<div class="row"><button class="main" id="ph"><span class="t">Progress photo</span><span class="s">Today is a photo day</span></button></div>`:''}</div>
+ ${tonightHtml()}${day<=t?feelHtml(l):''}
  <div class="note"><b>Days ${phz.from} to ${phz.to}.</b> ${esc(phz.note)}</div><div class="btns"><button class="btn line" id="rl">See the daily rules</button></div>`;
- wireHead();$('#bell').onclick=reminders;
+ wireHead();$('#bell').onclick=reminders;wireExtras(l,t);
  $('#prev').onclick=()=>{day--;render(1)};$('#nxt').onclick=()=>{day++;render(1)};if($('#back'))$('#back').onclick=()=>{day=clamp(today());render()};
  if($('#fill'))$('#fill').onclick=()=>fillWeek();
  $$('.dial [data-day]').forEach(p=>p.onclick=()=>{day=+p.dataset.day;render(1)});
@@ -72,28 +78,94 @@ function vToday(){
  $$('[data-open]').forEach(b=>b.onclick=()=>b.dataset.open==='abs'?workout(ab.set,'abs'):workout(wk(b.dataset.open),'ch'));
  if($('#ph'))$('#ph').onclick=()=>{tab='progress';render();$('#shots').scrollIntoView()}}
 
+// ---------- Pausing, missed days, tonight, check-in
+function todayCards(t){
+ if(day!==clamp(t)||t<1)return'';const left=P.pauseLeft(S.start);
+ if(left)return`<div class="note"><b>Your plan is paused.</b> Day ${t} starts on ${nice(t)}.<div class="btns"><button class="btn alt" id="resume">Start again today</button></div></div>`;
+ const ms=S.missOk===iso(new Date())?null:C.missed(S,t),wkN=t%7===0?t/7:t%7===1&&t>1?(t-1)/7:0,rv=wkN?C.review(S,wkN):null;
+ return(ms?`<div class="note"><b>Nothing ticked for ${ms.n} days.</b> It happens. Pick up where you stopped and the rest of the plan moves back, or carry on from here.<div class="btns"><button class="btn" id="pick">Pick up at day ${ms.from}</button><button class="btn line" id="carry">Stay on day ${t}</button></div></div>`:'')+(rv?.any?`<button class="setrow go" id="rv"><span><h3>Your week ${wkN} review</h3><span class="soft small">What went well, and one thing to fix</span></span>${I.fwd}</button>`:'')}
+function tonightHtml(){const T=C.tonight(S,pack,day);return T.length?`<h2>Tonight, for tomorrow</h2><div>${T.map(x=>`<div class="row ${S.log[day]?.pr?.[x.k]?'done':''}"><button class="main" data-rec="${x.id}"><span class="t">${esc(x.t)}</span><span class="s">${esc(x.s)}</span></button><button class="tick" role="checkbox" aria-checked="${!!S.log[day]?.pr?.[x.k]}" aria-label="${esc(x.t)}" data-pr="${esc(x.k)}"><i>${I.check}</i></button></div>`).join('')}</div>`:''}
+const FEEL=[['e','Energy','Flat','Buzzing'],['s','Sleep','Poor','Great'],['m','Mood','Low','Great']];
+const feelHtml=l=>`<h2>How are you doing?</h2><p class="soft small">Optional. 1 is low, 5 is high.</p>${FEEL.map(([k,n,lo,hi])=>`<div class="feel" role="radiogroup" aria-label="${n}"><span>${n}</span>${[1,2,3,4,5].map(v=>`<button role="radio" aria-checked="${l.f?.[k]===v}" aria-label="${v}${v===1?', '+lo:v===5?', '+hi:''}" data-feel="${k}${v}">${v}</button>`).join('')}</div>`).join('')}`;
+function wireExtras(l,t){
+ $$('[data-feel]').forEach(b=>b.onclick=()=>{const[k,v]=b.dataset.feel;l.f||={};if(l.f[k]===+v)delete l.f[k];else l.f[k]=+v;save();render(1)});
+ $$('[data-pr]').forEach(b=>b.onclick=()=>{l.pr||={};l.pr[b.dataset.pr]=!l.pr[b.dataset.pr];save();render(1)});$$('[data-rec]').forEach(b=>b.onclick=()=>recipe(b.dataset.rec));
+ const on=(id,f)=>{if($(id))$(id).onclick=f};
+ on('#pick',()=>{const m=C.missed(S,t);addPause(m.from,m.n);toast(`Welcome back. Today is day ${m.from}`)});on('#carry',()=>{S.missOk=iso(new Date());save();render(1)});
+ on('#resume',()=>{let left=P.pauseLeft(S.start);for(const p of S.pauses.filter(p=>p.day===t).reverse()){const c=Math.min(p.n,left);p.n-=c;left-=c}S.pauses=S.pauses.filter(p=>p.n>0);sync();save();day=clamp(today());render();toast(`You’re back on day ${day}`)});
+ on('#rv',()=>reviewSheet(t%7===0?t/7:(t-1)/7))}
+function addPause(d,n){S.pauses.push({day:d,n});sync();save();day=clamp(today());closeAll();render()}
+function pauseSheet(){const t=today();if(t<1)return toast('You haven’t started yet, so just change day 1 in Settings');if(t>76)return toast('You’ve finished the 76 days');
+ const l=S.log[t],from=l&&((l.m||[]).some(Boolean)||l.w||l.abs||l.ch)?t+1:t;
+ const s=sheet(`<h1>Pause the plan</h1><p class="soft" style="margin:8px 0 6px">For illness, holidays or a hectic week. Every day from day ${from} moves back, and nothing you’ve ticked changes.</p><label class="f">Days off<select id="pn">${Array.from({length:28},(_,i)=>`<option value="${i+1}" ${i===6?'selected':''}>${i+1} day${i?'s':''}</option>`).join('')}</select></label><p id="pw" style="margin-top:14px"></p><div class="btns"><button class="btn" id="pg">Pause</button></div><p class="soft small" style="margin-top:14px">You can start again early. If you’ve added reminders to your calendar, delete them and add them again so the dates match.</p>`);
+ const w=()=>{const d=new Date();d.setDate(d.getDate()+(from-t)+ +$('#pn',s).value);$('#pw',s).textContent=`Day ${from} will start on ${d.toLocaleDateString('en-GB',{weekday:'long',day:'numeric',month:'long'})}.`};w();$('#pn',s).onchange=w;
+ $('#pg',s).onclick=()=>{if(from>76)return toast('There are no days left to move');addPause(from,+$('#pn',s).value);toast('Paused')}}
+const pct=x=>Math.round(x*100)+'%';
+function reviewSheet(w){const r=C.review(S,w),n1=x=>x==null?'':x.toFixed(1);
+ sheet(`<h1>Week ${w} review</h1><p class="soft" style="margin:6px 0 0">Days ${r.a} to ${r.b}</p><div class="stats"><div><b>${pct(r.avg)}</b><span>of the plan done</span></div><div><b>${r.ate}</b><span>of ${r.slots} meals and snacks</span></div><div><b>${r.water}</b><span>of ${r.n} days on water</span></div></div><div class="stats"><div><b>${r.abs}</b><span>of ${r.absMax} abs sessions</span></div><div><b>${r.ch}</b><span>challenge session${r.ch===1?'':'s'}</span></div><div><b>${r.vit}</b><span>days of supplements</span></div></div>
+ ${r.best?`<h2>Best day</h2><p>${nice(r.best.d)}, at ${pct(r.best.s)}.</p>`:''}<h2>${r.fix?'One thing to fix':'Nothing to fix'}</h2><p>${r.fix?esc(r.fix):'You were on it all week. Do the same again.'}</p>
+ ${r.f.e||r.f.s||r.f.m?`<h2>How you felt</h2><p>${[['Energy',r.f.e],['Sleep',r.f.s],['Mood',r.f.m]].filter(x=>x[1]).map(x=>`${x[0]} ${n1(x[1])}`).join(', ')} out of 5.</p>`:''}`)}
+function outSheet(d,i){const p=P.phaseOf(d),s=sheet(`<h1>Eating out</h1><p class="soft" style="margin:6px 0 0">${nice(d)}, ${S.times[i]}</p><h2>What to order</h2><ul style="padding-left:20px">${['Grilled fish, chicken, turkey or tofu, about the size of your palm.','Double vegetables or a salad instead of chips. Sweet potato is fine, white potato isn’t.','Sauces and dressings on the side.',(S.plan[d]||[]).some(id=>id&&rec(id)?.bread)?'No wrap or flatbread. You already have a bread dish planned today.':'A wrap, pitta or flatbread is fine if it’s your only one today.',p===4?'Still water or caffeine-free green tea. No caffeine at this stage.':'Still water with lemon or lime.'].map(x=>`<li style="margin:9px 0">${x}</li>`).join('')}</ul><p style="margin-top:12px">Then enjoy it. One meal won’t undo a week.</p><div class="btns"><button class="btn alt" id="oc">Change this ${slots()[i]}</button></div>`);$('#oc',s).onclick=()=>picker(d,i)}
+function useUpSheet(d,i){const ty=slots()[i]==='snack'?'snack':'meal',pool=pack.recipes.filter(r=>r.type===ty&&!(S.fav[r.id]<0)&&!P.skips(r,S.skip));
+ const s=sheet(`<h1>What have you got?</h1><p class="soft" style="margin:6px 0 12px">Type what’s in the kitchen. Leave it blank for the ${ty}s with the shortest shopping list.</p><input type="text" id="uh" placeholder="eggs, spinach, tin of tomatoes" aria-label="Ingredients you have" autocapitalize="none"><div id="ur"></div>`);
+ const dr=()=>{const L=C.useUp(pool,$('#uh',s).value).slice(0,24);$('#ur',s).innerHTML=L.length?L.map(x=>`<div class="row">${pic(x.r.id,'thumb')}<button class="main" data-u="${x.r.id}"><span class="t">${esc(x.r.title)}</span><span class="s">${x.missing.length?`Needs ${esc(x.missing.slice(0,5).join(', ').toLowerCase())}${x.missing.length>5?` and ${x.missing.length-5} more`:''}`:'You have the main ingredients'}</span></button></div>`).join('')+'<p class="soft small" style="margin-top:14px">Herbs, spices and oils aren’t counted.</p>':'<p class="soft" style="margin-top:18px">No matches. Try simpler words, like “beans” or “chicken”.</p>';pics($('#ur',s));$$('[data-u]',s).forEach(b=>b.onclick=()=>recipe(b.dataset.u,{d,i,add:true}))};dr();$('#uh',s).oninput=dr}
+function prepSheet(){const w=Math.floor((day-1)/7)*7,a=w+1,b=Math.min(76,w+7),x=C.prep(S,pack,a,b),K=S.prep[a]||={},dn=d=>nice(d,{weekday:'long'}),on=k=>`<button class="tick" role="checkbox" aria-checked="${!!K[k]}" aria-label="Done" data-pk="${esc(k)}"><i>${I.check}</i></button>`;
+ const nights=[];for(let d=Math.max(1,a-1);d<b;d++)C.tonight(S,pack,d).forEach(t=>nights.push({...t,d}));
+ const s=sheet('');const dr=()=>{$('.body',s).innerHTML=`<h1>Prep for week ${w/7+1}</h1><p class="soft" style="margin:6px 0 0">Days ${a} to ${b}</p>
+ ${x.batch.length?`<h2>Cook once, eat again</h2><div>${x.batch.map(u=>`<div class="row ${K['b:'+u.r.id]?'done':''}">${pic(u.r.id,'thumb')}<button class="main" data-rec="${u.r.id}"><span class="t">${esc(u.r.title)}</span><span class="s">Makes ${u.r.n*u.batches}. Eat on ${u.days.map(dn).join(', ').replace(/, ([^,]*)$/,' and $1')}.${u.freeze?` Freeze the later portion${u.days.length>2?'s':''}.`:''}${u.spare?` ${u.spare} portion${u.spare>1?'s':''} spare.`:''}</span></button>${on('b:'+u.r.id)}</div>`).join('')}</div>`:''}
+ ${x.sides.length?`<h2>Sides and sauces to make</h2><div>${x.sides.map(u=>`<div class="row ${K['s:'+u.r.id]?'done':''}">${pic(u.r.id,'thumb')}<button class="main" data-rec="${u.r.id}"><span class="t">${esc(u.r.title)}</span><span class="s">For ${esc([...u.for].join(' and '))}, from ${dn(u.day)}</span></button>${on('s:'+u.r.id)}</div>`).join('')}</div>`:''}
+ ${nights.length?`<h2>The night before</h2><div>${nights.map(t=>`<div class="row"><time>${nice(t.d,{weekday:'short'})}</time><button class="main" data-rec="${t.id}"><span class="t">${esc(t.t)}</span><span class="s">${esc(t.s)}</span></button></div>`).join('')}</div>`:''}
+ ${x.batch.length||x.sides.length||nights.length?'<h2>Keeping it safe</h2><ul style="padding-left:20px"><li>Cool food and get it in the fridge within one to two hours. Small, shallow tubs cool faster.</li><li style="margin-top:8px">Eat fridge leftovers within two days, or freeze them. Cooked rice only keeps for a day.</li><li style="margin-top:8px">Defrost in the fridge overnight and eat within 24 hours.</li><li style="margin-top:8px">Reheat once, until it’s steaming all the way through.</li></ul><p class="soft small" style="margin-top:10px">From Food Standards Agency advice.</p>':'<h2>Nothing to prep yet</h2><p class="soft">Plan this week’s meals first and your prep list will appear here.</p>'}`;
+  pics(s);$$('[data-pk]',s).forEach(b=>b.onclick=()=>{K[b.dataset.pk]=!K[b.dataset.pk];save();dr()});$$('[data-rec]',s).forEach(b=>b.onclick=()=>recipe(b.dataset.rec))};dr()}
+
+// ---------- After day 76: five days on, weekends off
+const kd=d=>S.keep[iso(d)]||={},KEEP=[['ate','Ate well','Three meals, three snacks, mostly your recipes'],['w','Drank enough','Your usual water target'],['tr','Trained','Any workout, or a good walk']];
+let keepDay=null;
+function vKeep(){
+ const now=new Date();now.setHours(0,0,0,0);const sel=keepDay||now,mon=new Date(sel);mon.setDate(sel.getDate()-(sel.getDay()+6)%7);const W=Array.from({length:7},(_,i)=>{const d=new Date(mon);d.setDate(mon.getDate()+i);return d}),isOn=d=>S.on.includes(d.getDay());
+ const l=S.keep[iso(sel)]||{},cnt=k=>W.filter(d=>S.keep[iso(d)]?.[k]).length,full=d=>{const x=S.keep[iso(d)]||{};return KEEP.every(k=>x[k[0]])};
+ const favs=pack.recipes.filter(r=>S.fav[r.id]>0&&r.type!=='side'),seed=sel.getDate()+sel.getMonth()*31,src=favs.length>=3?favs:pack.recipes.filter(r=>r.type==='meal'&&!(S.fav[r.id]<0)),ideas=[0,1,2].map(i=>src[(seed*7+i*11)%src.length]).filter((x,i,a)=>a.indexOf(x)===i);
+ view.innerHTML=head('Keep going')+`<p class="soft" style="margin-top:4px">You finished the 76 days. Now it’s ${S.on.length} days on and ${7-S.on.length} off, for good.</p>
+ <div class="week" style="margin-top:18px">${W.map(d=>`<button data-kd="${iso(d)}" aria-pressed="${+d===+sel}" class="${full(d)?'full':''} ${isOn(d)?'':'rest'}" ${d>now?'disabled':''}>${d.toLocaleDateString('en-GB',{weekday:'short'})}<b>${d.getDate()}</b></button>`).join('')}</div>
+ ${isOn(sel)?`<div>${KEEP.map(([k,t,s])=>`<div class="row ${l[k]?'done':''}"><span class="main"><span class="t">${t}</span><span class="s">${s}</span></span><button class="tick" role="checkbox" aria-checked="${!!l[k]}" aria-label="${t}" data-kt="${k}"><i>${I.check}</i></button></div>`).join('')}</div>`:'<div class="note"><b>Day off.</b> Eat what you like and rest. Back on it on your next day on.</div>'}
+ <div class="stats">${KEEP.map(([k,t])=>`<div><b>${cnt(k)}</b><span>of ${S.goal[k]} this week: ${t.toLowerCase()}</span></div>`).join('')}</div>
+ <h2>Ideas for today</h2><div>${ideas.map(r=>`<div class="row">${pic(r.id,'thumb')}<button class="main" data-rec="${r.id}"><span class="t">${esc(r.title)}</span><span class="s">${nm[r.type]}, ${esc(r.serves.toLowerCase())}</span></button></div>`).join('')}</div>
+ <div class="btns"><button class="btn" id="kt">Choose a workout</button></div><div class="btns"><button class="btn line" id="ks">Change my days on</button><button class="btn line" id="kn">Start another 76</button></div>`;
+ wireHead();$$('[data-kd]').forEach(b=>b.onclick=()=>{const[y,m,d]=b.dataset.kd.split('-').map(Number);keepDay=new Date(y,m-1,d);if(+keepDay===+now)keepDay=null;render(1)});
+ $$('[data-kt]').forEach(b=>b.onclick=()=>{const x=kd(sel);x[b.dataset.kt]=!x[b.dataset.kt];save();render(1)});$$('[data-rec]').forEach(b=>b.onclick=()=>recipe(b.dataset.rec));
+ $('#kt').onclick=()=>{tab='train';render()};$('#ks').onclick=()=>{const s=sheet('');const dr=()=>{$('.body',s).innerHTML=`<h1>Days on</h1><p class="soft" style="margin:8px 0 14px">Five on and the weekend off is the usual pattern.</p><div class="week">${[1,2,3,4,5,6,0].map(x=>`<button style="min-height:46px" data-dn="${x}" aria-pressed="${S.on.includes(x)}">${DN[x]}</button>`).join('')}</div>`;$$('[data-dn]',s).forEach(b=>b.onclick=()=>{const x=+b.dataset.dn;if(S.on.length===1&&S.on[0]===x)return toast('Keep at least one day on');S.on=S.on.includes(x)?S.on.filter(y=>y!==x):[...S.on,x];S.goal.ate=S.goal.w=S.on.length;S.goal.tr=Math.min(S.goal.tr,S.on.length);save();dr();render(1)})};dr()};
+ $('#kn').onclick=async()=>{if(!confirm('Start a new 76 days? Your last round, photos and favourites are kept, and the daily ticks start fresh.'))return;const old=S.start;for(const k of(await keys('shot')).filter(k=>typeof k==='number')){await put('shot',old+':'+k,await get('shot',k));await del('shot',k)}
+  S.past.push({start:old,log:S.log});const d=new Date();d.setDate(d.getDate()+((8-d.getDay())%7));S.start=iso(d);S.log={};S.plan={};S.pauses=[];S.prep={};S.shop={};sync();save();keepDay=null;day=1;tab='today';render();setup()}}
+
 const RULES=['Water used in shakes, and caffeinated drinks, don’t count towards your daily total.','No white potatoes, and no prepared or deli meats.','Fruit goes in recipes. It isn’t a snack on its own.','Mix shakes with water or unsweetened almond milk only.'];
 const ruleList=d=>`<p>${esc(pack.phases[P.phaseOf(d)-1].note)}</p><ul style="padding-left:20px;margin-top:10px">${[...pack.rules,...RULES].map(r=>`<li style="margin:9px 0">${esc(r)}</li>`).join('')}</ul>`;
 function rulesSheet(){const p=pack.phases[P.phaseOf(day)-1];sheet(`<h1>Daily rules</h1><p class="soft" style="margin:6px 0 14px">Days ${p.from} to ${p.to}</p>${ruleList(day)}`)}
 
 // ---------- Train
 function vTrain(){
- const ch=chOf(day),ab=P.absFor(day,pack.abs),n=P.challengeNo(day);
+ const ch=chOf(day),ab=absOf(day),n=P.challengeNo(day);
  const from=Math.max(1,(n-1)*7),done=n?Array.from({length:7},(_,i)=>S.log[from+i]).filter(l=>l?.ch).length:0;
  view.innerHTML=head('Train')+(ch?`<section class="hero"><p style="margin:0">Challenge ${n} of 11</p><h2>${esc(ch.name)}</h2><p>${esc(ch.summary)}. ${done?`Done ${done===1?'once':done+' times'} this week.`:'Not done yet this week.'}</p><button class="btn" id="st">Start ${esc(ch.name)}</button></section>`:'')+
- `<h2>Abs, week ${ab.week}</h2>${ab.repeat?`<p class="soft small">Your cards cover weeks 1 to ${pack.abs.length}, so this repeats week ${ab.set.week}.</p>`:''}
- ${ab.set.items.map(x=>`<button class="ex" data-move="${esc(x.n)}"><b>${esc(x.n)}</b><span>${esc(x.q)}</span></button>`).join('')}<div class="btns"><button class="btn alt" id="sa">Start abs</button></div>
+ `<h2>Abs, week ${ab.week}</h2>${ab.choose?`<p class="soft small">Pick your favourite and do it at least three times this week, or a different one each time.</p><select id="a11" aria-label="Abs workout" style="margin:10px 0 4px">${pack.abs.filter(x=>!x.choose).map(x=>`<option value="${x.week}" ${x.week===ab.set.week?'selected':''}>Week ${x.week}</option>`).join('')}</select>`:''}${ab.repeat?`<p class="soft small">Your cards cover weeks 1 to ${pack.abs.length}, so this repeats week ${ab.set.week}.</p>`:''}
+ ${C.adapt(ab.set,S).items.map(x=>`<button class="ex" data-move="${esc(x.n)}"><b>${esc(x.n)}</b><span>${esc(x.q)}</span></button>`).join('')}<div class="btns"><button class="btn alt" id="sa">Start abs</button></div>
  <h2>All challenges</h2><div>${order().map((id,i)=>{const w=wk(id),b=best(id);return`<div class="row"><time>${i+1}</time><button class="main" data-w="${id}"><span class="t">${esc(w.name)}</span><span class="s">${esc(w.summary)}${b?`. Best ${mmss(b)}`:''}</span></button></div>`}).join('')}</div>
- <div class="btns"><button class="btn line" id="ord">Change challenge order</button></div>`;
+ <div class="btns"><button class="btn line" id="ord">Change challenge order</button></div>
+ <h2>All abs workouts</h2><div class="chips" style="flex-wrap:wrap;overflow:visible">${pack.abs.filter(x=>!x.choose).map(x=>`<button data-aw="${x.week}">Week ${x.week}</button>`).join('')}</div>
+ <h2>Your kit and body</h2>${[['warm','Warm up first','Four minutes, plus an optional cool-down'],['rope','I have a battle rope','Off swaps in moves you can do without one'],['knees','Go easy on my knees','Swaps jumps, deep squats and running for gentler moves']].map(([k,t,s])=>`<div class="setrow"><span><h3>${t}</h3><span class="soft small">${s}</span></span>${sw(k,S[k],t)}</div>`).join('')}<p class="soft small" style="margin-top:12px">Stop if something hurts. A physio or your GP can tell you what’s right for an injury.</p>`;
+ $$('[data-aw]').forEach(b=>b.onclick=()=>workout(pack.abs.find(x=>x.week===+b.dataset.aw),'abs'));$$('.sw[data-sw]').forEach(b=>b.onclick=()=>{S[b.dataset.sw]=!S[b.dataset.sw];save();render(1)});if($('#a11'))$('#a11').onchange=e=>{S.abs11=+e.target.value;save();render(1)};
  wireHead();if($('#st'))$('#st').onclick=()=>start(ch,'ch');$('#sa').onclick=()=>start(ab.set,'abs');$('#ord').onclick=reorder;
  $$('[data-w]').forEach(b=>b.onclick=()=>workout(wk(b.dataset.w),'ch'));wireMoves(view)}
-const best=id=>{const t=Object.values(S.log).filter(l=>l.chId===id&&l.chT).map(l=>l.chT);return t.length?Math.min(...t):0};
-const wireMoves=r=>$$('[data-move]',r).forEach(b=>b.onclick=()=>sheet(`<h1>${esc(b.dataset.move)}</h1><p style="margin:14px 0 22px;font-size:19px">${esc(MOVES[b.dataset.move]||'No tip for this one yet.')}</p><a class="btn alt" target="_blank" rel="noopener" href="https://www.youtube.com/results?search_query=${encodeURIComponent('how to '+b.dataset.move+' exercise form')}">Find a video</a>`));
-function start(w,kind){play(w,t=>{const d=clamp(today()),l=lg(d);l[kind]=true;if(kind==='ch'){if(t)l.chT=t;l.chId=w.id}save();day=d;sheets.innerHTML='';lock();tab='today';render();toast(`${w.name} saved`)})}
-function workout(w,kind){
+const timed=w=>w.mode==='reps'&&!w.id.startsWith('abs');
+const times=id=>[...S.past.flatMap(p=>Object.values(p.log)),...Object.values(S.log),...Object.values(S.keep)].filter(l=>l.chId===id&&l.chT).map(l=>l.chT);
+const best=id=>{const t=timed(wk(id))?times(id):[];return t.length?Math.min(...t):0};
+const wireMoves=r=>$$('[data-move]',r).forEach(b=>b.onclick=()=>sheet(`<h1>${esc(b.dataset.move)}</h1><p style="margin:14px 0 22px;font-size:19px">${esc(MOVES[b.dataset.move]||'No tip for this one yet.')}</p>${LEVELS[b.dataset.move]?`<h2>Make it easier</h2><p>${esc(LEVELS[b.dataset.move][0])}</p><h2>Make it harder</h2><p style="margin-bottom:24px">${esc(LEVELS[b.dataset.move][1])}</p>`:''}<a class="btn alt" target="_blank" rel="noopener" href="https://www.youtube.com/results?search_query=${encodeURIComponent('how to '+b.dataset.move+' exercise form')}">Find a video</a>`));
+function start(w0,kind){const w=C.adapt(w0,S);play(w,(t,eff,cool)=>{const after=today()>76,d=clamp(today()),l=after?kd(new Date()):lg(d);if(after)l.tr=true;else l[kind]=true;if(kind==='ch'){if(t>=60)l.chT=t;l.chId=w.id}if(eff)l[kind==='ch'?'chE':'absE']=eff;save();day=d;closeAll();tab='today';render();
+ if(cool)play(C.COOL,()=>toast(`${w.name} saved`),{cool:true});else toast(`${w.name} saved`)},{warm:S.warm?C.WARM:null,best:kind==='ch'?best(w.id):0,timed:timed(w)})}
+function workout(w0,kind){const w=C.adapt(w0,S),T=kind==='ch'&&timed(w0)?times(w.id):[],EFF=['','easy','about right','tough'],le=[...Object.values(S.log),...Object.values(S.keep)].filter(l=>l.chId===w.id&&l.chE).at(-1);
  const items=w.sets?w.sets.map(s=>`<h2>${esc(s.name)}</h2>`+s.items.map(ex).join('')).join(''):w.items.map(ex).join('');function ex(x){return`<button class="ex" data-move="${esc(x.n)}"><b>${esc(x.n)}</b><span>${esc(x.q||(w.work?w.work+' sec':''))}</span></button>`}
- const s=sheet(`<h1>${esc(w.name)}</h1><p class="soft" style="margin:8px 0 14px">${esc(w.how||w.summary||'')}</p>${items}${w.alt?`<div class="note"><b>If you’re injured.</b> ${esc(w.alt)}</div>`:''}<div class="btns"><button class="btn" id="go">Start ${esc(w.name)}</button></div>`);
- $('#go',s).onclick=()=>start(w,kind);wireMoves(s)}
+ const hist=T.length||le?`<p style="margin:0 0 14px">${T.length?`<b>Last time ${mmss(T.at(-1))}, best ${mmss(Math.min(...T))}.</b> `:''}${le?`You rated it ${EFF[le.chE]}.`:''}</p>`:'';
+ const s=sheet(`<h1>${esc(w.name)}</h1><p class="soft" style="margin:8px 0 14px">${esc(w.how||w.summary||'')}</p>${hist}${items}${JSON.stringify(w)!==JSON.stringify(w0)?'<p class="soft small" style="margin-top:12px">Some moves are swapped to match your kit and knees settings.</p>':''}${w.alt?`<div class="note"><b>If you’re injured.</b> ${esc(w.alt)}</div>`:''}<div class="btns"><button class="btn" id="go">Start ${esc(w.name)}</button></div>`);
+ $('#go',s).onclick=()=>start(w0,kind);wireMoves(s)}
 function reorder(){const o=[...order()],s=sheet('<h1>Challenge order</h1><p class="soft" style="margin:8px 0">The cards aren’t numbered, so the order started as a guess. Move them to match your group’s order.</p><div id="ol"></div>');
  const d=()=>{$('#ol',s).innerHTML=o.map((id,i)=>`<div class="row"><time>${i+1}</time><span class="main t">${esc(wk(id).name)}</span><button class="icon" style="transform:rotate(90deg)" data-u="${i}" aria-label="Move ${esc(wk(id).name)} up" ${i?'':'disabled'}>${I.back}</button><button class="icon" style="transform:rotate(90deg)" data-d="${i}" aria-label="Move ${esc(wk(id).name)} down" ${i<o.length-1?'':'disabled'}>${I.fwd}</button></div>`).join('');
   const mv=(i,j)=>{[o[i],o[j]]=[o[j],o[i]];S.order=[...o];save();d();render(1)};$$('[data-u]',s).forEach(b=>b.onclick=()=>mv(+b.dataset.u,b.dataset.u-1));$$('[data-d]',s).forEach(b=>b.onclick=()=>mv(+b.dataset.d,+b.dataset.d+1))};d()}
@@ -113,15 +185,16 @@ function fPlan(el){
  <div>${slots().map((_,i)=>{const x=slotRow(day,i);return`<div class="row ${x.id==='skip'?'done':''}"><time>${S.times[i]}</time>${x.pic}<button class="main" data-slot="${i}"><span class="t">${esc(x.title)}</span><span class="s">${nm[x.ty]}${x.r?`, ${esc(x.r.serves.toLowerCase())}`:''}</span></button>${x.id?`<button class="icon" data-sw="${i}" aria-label="Change ${esc(x.title)}"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h15M15 4l4 4-4 4M20 16H5M9 12l-4 4 4 4"/></svg></button>`:''}</div>`}).join('')}</div>
  ${bread>1?'<div class="note"><b>Two bread dishes today.</b> The plan allows one wrap, pitta, flatbread or tortilla a day.</div>':''}
  <div class="btns"><button class="btn" id="fw">${any?'Fill empty slots this week':'Plan this week’s meals'}</button></div>
+ ${any?'<div class="btns"><button class="btn alt" id="pp">Prep this week</button></div>':''}
  <div class="btns">${P.phaseOf(day)===2?'<button class="btn line" id="ew">Use the example week</button>':''}${any?'<button class="btn line" id="rw">Shuffle the week</button>':''}</div>
  <label class="setrow" style="margin-top:14px"><span><h3>Plan from every stage</h3><span class="soft small">Off keeps planning to this phase’s recipes</span></span>${sw('any',S.anyStage,'Plan from every stage')}</label><p class="soft small" style="margin-top:14px">Planning keeps to one bread dish a day and turns an evening meal that serves two into the next day’s lunch. Skipped slots stay skipped.${P.phaseOf(day)===4&&!S.anyStage?' You had no meal recipes for days 59 to 72, so meals come from days 45 to 58, minus ingredients missing from the final swap list.':''}</p>`;
  $('[data-sw=any]').onclick=e=>{e.preventDefault();S.anyStage=!S.anyStage;save();render(1)};
  $('#pw').onclick=()=>{day=clamp(w);render(1)};$('#nw').onclick=()=>{day=clamp(w+8);render(1)};$$('.week [data-d]').forEach(b=>b.onclick=()=>{day=+b.dataset.d;render(1)});
- $('#fw').onclick=()=>fillWeek();if($('#ew'))$('#ew').onclick=()=>{if(!any||confirm('Replace this week’s meals with the example week?'))exampleWeek()};if($('#rw'))$('#rw').onclick=()=>{if(confirm('Replace this week’s planned meals? Days you’ve started ticking stay as they are.'))fillWeek(true)};
+ if($('#pp'))$('#pp').onclick=prepSheet;$('#fw').onclick=()=>fillWeek();if($('#ew'))$('#ew').onclick=()=>{if(!any||confirm('Replace this week’s meals with the example week?'))exampleWeek()};if($('#rw'))$('#rw').onclick=()=>{if(confirm('Replace this week’s planned meals? Days you’ve started ticking stay as they are.'))fillWeek(true)};
  $$('[data-slot]').forEach(b=>b.onclick=()=>openSlot(day,+b.dataset.slot));$$('.icon[data-sw]').forEach(b=>b.onclick=()=>picker(day,+b.dataset.sw))}
-const KINDS=[['all','Everything'],['veg','No meat or fish'],['poultry','Meat'],['fish','Fish']];
-const cards=(L,mark)=>L.length?`<div class="grid">${L.map(r=>`<button class="dish" data-r="${r.id}">${pic(r.id,'')}<b>${esc(r.title)}</b><span>${{meal:'Meal',snack:'Snack',side:'Side or sauce'}[r.type]}${r.serves?', '+esc(r.serves.toLowerCase()):''}${mark&&r.bread?'. Bread dish':''}</span></button>`).join('')}</div>`:'<p class="soft" style="margin-top:20px">Nothing matches. Clear a filter or search for a single ingredient.</p>';
-const match=(r,f)=>(f.type==='all'||r.type===f.type)&&(!f.phase||r.phases.includes(f.phase)||r.type==='side')&&(f.kind==='all'||r.kind===f.kind)&&(!f.q||(r.title+' '+r.ingredients.map(i=>i.t||'').join(' ')).toLowerCase().includes(f.q.toLowerCase().trim()));
+const KINDS=[['all','Everything'],['veg','No meat or fish'],['poultry','Meat'],['fish','Fish'],['fav','Favourites']];
+const cards=(L,mark)=>L.length?`<div class="grid">${L.map(r=>`<button class="dish" data-r="${r.id}">${pic(r.id,'')}<b>${esc(r.title)}</b><span>${{meal:'Meal',snack:'Snack',side:'Side or sauce'}[r.type]}${r.serves?', '+esc(r.serves.toLowerCase()):''}${mark&&r.bread?'. Bread dish':''}${S.fav[r.id]>0?'. Favourite':S.fav[r.id]<0?'. Not planned':''}</span></button>`).join('')}</div>`:'<p class="soft" style="margin-top:20px">Nothing matches. Clear a filter or search for a single ingredient.</p>';
+const match=(r,f)=>(f.type==='all'||r.type===f.type)&&(!f.phase||r.phases.includes(f.phase)||r.type==='side')&&(f.kind==='all'||(f.kind==='fav'?S.fav[r.id]>0:r.kind===f.kind))&&(!f.q||(r.title+' '+r.ingredients.map(i=>i.t||'').join(' ')).toLowerCase().includes(f.q.toLowerCase().trim()));
 function fRecipes(el){
  el.innerHTML=`<input type="search" id="q" placeholder="Search dishes or ingredients" aria-label="Search dishes or ingredients" value="${esc(filter.q)}">
  <div class="chips">${[['all','All'],['meal','Meals'],['snack','Snacks'],['side','Sides and sauces']].map(([k,l])=>`<button data-ty="${k}" aria-pressed="${filter.type===k}">${l}</button>`).join('')}</div>
@@ -131,21 +204,24 @@ function fRecipes(el){
 function fSwaps(el){const late=P.phaseOf(day)===4;el.innerHTML=pack.swaps.map(s=>`<h2>${esc(s.title)}</h2><p>${esc(late&&s.late||s.items)}</p><p class="soft small" style="margin-top:6px">${esc(s.guide)}</p>`).join('')+`<h2>Daily rules</h2>${ruleList(day)}`}
 function picker(d,i){
  const ty=slots()[i],f={q:'',kind:'all',stage:S.anyStage?'any':'now',type:ty==='shake'?'meal':ty},cur=S.plan[d]?.[i],bread=(S.plan[d]||[]).some((id,j)=>j!==i&&id&&rec(id)?.bread),ph=pack.phases[P.phaseOf(d)-1];
- const quick=[...(ty==='snack'?['bar']:['shake']),'skip'].filter(x=>x!==(cur||(ty==='shake'?'shake':'')));
+ const quick=[...(ty==='snack'?['bar']:['shake','out']),'skip'].filter(x=>x!==(cur||(ty==='shake'?'shake':'')));
  const s=sheet(`<h1>Choose a ${ty}</h1><p class="soft" style="margin:4px 0 12px">${nice(d)}, ${S.times[i]}</p>
- <div class="quick">${quick.map(x=>`<button data-qk="${x}"><span class="thumb mark">${FIXED[x][1]}</span><b>${x==='skip'?`Skip this ${ty}`:FIXED[x][0]}</b></button>`).join('')}</div>
+ <div class="quick">${quick.map(x=>`<button data-qk="${x}"><span class="thumb mark">${FIXED[x][1]}</span><b>${x==='skip'?`Skip this ${ty}`:FIXED[x][0]}</b></button>`).join('')}<button id="uu"><span class="thumb mark">${I.fridge}</span><b>Use what I have</b></button></div>
  <div class="seg"><button data-st="now" aria-pressed="${f.stage==='now'}">Days ${ph.from} to ${ph.to}</button><button data-st="any" aria-pressed="${f.stage==='any'}">Every stage</button></div>
  <input type="search" id="pq" placeholder="Search dishes or ingredients" aria-label="Search dishes or ingredients">
  <div class="two" style="margin-top:10px"><select id="pt" aria-label="Meals or snacks">${[['meal','Meals'],['snack','Snacks'],['all','Meals and snacks']].map(([k,l])=>`<option value="${k}" ${k===f.type?'selected':''}>${l}</option>`).join('')}</select><select id="pk" aria-label="Kind">${KINDS.map(([k,l])=>`<option value="${k}">${l}</option>`).join('')}</select></div>
  ${bread?'<div class="note">This day already has a bread dish, and the plan allows one. Others are marked.</div>':''}<div id="pr"></div>`);
- const dr=()=>{$('#pr',s).innerHTML=cards(pack.recipes.filter(r=>r.type!=='side'&&(f.stage==='any'||P.allowed(r,d,pack))&&r.id!==cur&&match(r,{phase:0,...f})),bread);pics($('#pr',s));$$('[data-r]',s).forEach(b=>b.onclick=()=>setSlot(d,i,b.dataset.r))};dr();
+ const dr=()=>{$('#pr',s).innerHTML=cards(pack.recipes.filter(r=>r.type!=='side'&&(f.stage==='any'||P.allowed(r,d,pack))&&r.id!==cur&&(f.q||f.kind==='fav'||!(S.fav[r.id]<0))&&match(r,{phase:0,...f})),bread);pics($('#pr',s));$$('[data-r]',s).forEach(b=>b.onclick=()=>setSlot(d,i,b.dataset.r))};dr();
+ $('#uu',s).onclick=()=>useUpSheet(d,i);
  $$('[data-qk]',s).forEach(b=>b.onclick=()=>setSlot(d,i,b.dataset.qk));$$('[data-st]',s).forEach(b=>b.onclick=()=>{f.stage=b.dataset.st;$$('[data-st]',s).forEach(x=>x.setAttribute('aria-pressed',x===b));dr()});
  $('#pq',s).oninput=e=>{f.q=e.target.value;dr()};$('#pt',s).onchange=e=>{f.type=e.target.value;dr()};$('#pk',s).onchange=e=>{f.kind=e.target.value;dr()}}
 function recipe(id,at){const r=rec(id);if(!r)return;
- const s=sheet(`${pic(id,'photo')}<h1>${esc(r.title)}</h1><p class="soft" style="margin:6px 0 0">${esc(r.serves)}${r.bread?'. Counts as your one bread dish today':''}</p>${r.intro?`<p style="margin-top:12px">${esc(r.intro)}</p>`:''}
+ const s=sheet(`${pic(id,'photo')}<h1>${esc(r.title)}</h1><p class="soft" style="margin:6px 0 0">${esc(r.serves)}${r.bread?'. Counts as your one bread dish today':''}</p>${r.type==='side'?'':`<div class="rate"><button data-fv="1" aria-pressed="${S.fav[id]>0}">${I.heart}Favourite</button><button data-fv="-1" aria-pressed="${S.fav[id]<0}">${I.no}Never again</button></div>`}<div class="btns"><button class="btn" id="ck">Cook this</button></div>${at?.add?`<div class="btns"><button class="btn alt" id="ad">Add to ${nice(at.d,{weekday:'long'})}, ${S.times[at.i]}</button></div>`:''}${r.intro?`<p style="margin-top:12px">${esc(r.intro)}</p>`:''}
  <h2>Ingredients</h2><ul class="ingr">${r.ingredients.map(x=>x.h?`<li class="h">${esc(x.h)}</li>`:`<li>${esc(x.t)}</li>`).join('')}</ul><h2>Method</h2><ol class="steps">${r.steps.map(x=>`<li>${esc(x)}</li>`).join('')}</ol>${r.tip?`<div class="note">${esc(r.tip)}</div>`:''}
- <div class="btns"><button class="btn line" id="orig">Check against the original page</button></div><div id="ob"></div>${at?'<div class="btns"><button class="btn alt" id="swp">Swap</button><button class="btn line" id="skp">Skip this ${slots()[at.i]}</button></div>':''}`);
- $('#orig',s).onclick=async e=>{const u=await img(id+':c');e.target.parentNode.remove();$('#ob',s).innerHTML=u?`<img class="card-scan" alt="Original recipe page for ${esc(r.title)}" src="${u}">`:'<p>No original page for this one.</p>'};if(at){$('#swp',s).onclick=()=>picker(at.d,at.i);$('#skp',s).onclick=()=>setSlot(at.d,at.i,'skip')}}
+ <div class="btns"><button class="btn line" id="orig">Check against the original page</button></div><div id="ob"></div>${at&&!at.add?'<div class="btns"><button class="btn alt" id="swp">Swap</button><button class="btn line" id="skp">Skip this ${slots()[at.i]}</button></div>':''}`);
+ $('#orig',s).onclick=async e=>{const u=await img(id+':c');e.target.parentNode.remove();$('#ob',s).innerHTML=u?`<img class="card-scan" alt="Original recipe page for ${esc(r.title)}" src="${u}">`:'<p>No original page for this one.</p>'};$('#ck',s).onclick=()=>cook(r);if(at?.add)$('#ad',s).onclick=()=>setSlot(at.d,at.i,id);
+ $$('[data-fv]',s).forEach(b=>b.onclick=()=>{const v=+b.dataset.fv;if(S.fav[id]===v)delete S.fav[id];else S.fav[id]=v;save();$$('[data-fv]',s).forEach(x=>x.setAttribute('aria-pressed',S.fav[id]===+x.dataset.fv));toast(S.fav[id]>0?'You’ll see this more often':S.fav[id]<0?'The planner won’t pick this again':'Rating removed');render(1)});
+ if(at&&!at.add){$('#swp',s).onclick=()=>picker(at.d,at.i);$('#skp',s).onclick=()=>setSlot(at.d,at.i,'skip')}}
 
 // ---------- Shop
 function vShop(){
@@ -162,16 +238,19 @@ function vShop(){
 async function shareText(t){try{if(navigator.share)return await navigator.share({text:t})}catch(e){if(e.name==='AbortError')return}try{await navigator.clipboard.writeText(t);toast('List copied')}catch{toast('Could not share the list from this browser')}}
 
 // ---------- Progress
+function trendHtml(){const D=Object.keys(S.log).map(Number).sort((a,b)=>a-b),R=FEEL.map(([k,n])=>{const p=D.filter(d=>S.log[d].f?.[k]).map(d=>[d,S.log[d].f[k]]);if(p.length<2)return'';const a=p[0][0],z=p.at(-1)[0],x=d=>4+(d-a)/(z-a)*192,y=v=>38-(v-1)*8.5,av=q=>q.reduce((s,i)=>s+i[1],0)/q.length,h=Math.ceil(p.length/2),one=av(p.slice(0,h)),two=av(p.slice(-h)),df=two-one;
+  return`<div class="trend"><span><b>${n}</b><span class="soft small">${Math.abs(df)<.25?'Steady':df>0?'Going up':'Going down'}, ${two.toFixed(1)} lately</span></span><svg viewBox="0 0 200 42" role="img" aria-label="${n} from day ${a} to day ${z}"><polyline points="${p.map(([d,v])=>x(d).toFixed(1)+','+y(v)).join(' ')}"/><circle cx="${x(z)}" cy="${y(p.at(-1)[1])}" r="3.5"/></svg></div>`}).join('');return R?`<h2>How you’ve felt</h2>${R}`:''}
 async function vProgress(){
  const t=today(),upto=Math.max(0,Math.min(76,t)),L=Object.entries(S.log),abs=L.filter(([,l])=>l.abs).length,ch=L.filter(([,l])=>l.ch).length,ate=L.reduce((n,[,l])=>n+(l.m||[]).filter(Boolean).length,0);
  let st=0;for(let d=upto;d>0;d--){if(score(d)>=.75)st++;else if(d!==upto)break}
  const b=S.body,pd=Array.from({length:76},(_,i)=>i+1).filter(P.isPhoto);
  view.innerHTML=head('Progress')+dial(score,clamp(t),`${L.filter(([d])=>score(d)>=.75).length} strong days so far`)+
  `<div class="stats"><div><b>${st}</b><span>days in a row at 75% or more</span></div><div><b>${ch}</b><span>challenges finished</span></div><div><b>${abs}</b><span>abs sessions done</span></div></div><p class="soft" style="margin-top:14px">${ate} meals and snacks on plan.</p>
- <h2 id="shots">Photos</h2><p class="soft small">Fridays, plus the last day. They stay on this phone.</p><div class="shots">${pd.map(d=>`<button data-shot="${d}" aria-label="Photo for day ${d}">Day ${d}</button>`).join('')}</div>
+ ${trendHtml()}<h2>Weekly reviews</h2>${Array.from({length:11},(_,i)=>C.review(S,i+1)).filter(r=>r.any).map(r=>`<button class="setrow go" data-rw="${r.w}"><span><h3>Week ${r.w}</h3><span class="soft small">${pct(r.avg)} of the plan</span></span>${I.fwd}</button>`).join('')||'<p class="soft">Your first one appears once you’ve ticked something.</p>'}
+ <h2 id="shots">Photos</h2><p class="soft small">Once a week, plus the last day. They stay on this phone.</p><div class="shots">${pd.map(d=>`<button data-shot="${d}" aria-label="Photo for day ${d}">Day ${d}</button>`).join('')}</div>
  <h2>Measurements</h2><p class="soft small">Optional. Leave either one blank.</p><div class="two" style="margin-top:10px"><input type="number" inputmode="decimal" step="0.1" min="0" id="kg" placeholder="Weight, kg" aria-label="Weight in kilograms"><input type="number" inputmode="decimal" step="0.1" min="0" id="cm" placeholder="Waist, cm" aria-label="Waist in centimetres"></div><div class="btns"><button class="btn alt" id="ab">Add measurement</button></div>
  <div>${[...b].reverse().map((x,i)=>`<div class="row"><span class="main"><span class="t">${[x.kg&&x.kg+' kg',x.cm&&x.cm+' cm waist'].filter(Boolean).join(', ')}</span><span class="s">${new Date(x.at).toLocaleDateString('en-GB',{day:'numeric',month:'long'})}</span></span><button class="icon" data-db="${b.length-1-i}" aria-label="Delete measurement">${I.x}</button></div>`).join('')}</div>`;
- wireHead();$$('.dial [data-day]').forEach(p=>p.onclick=()=>{day=+p.dataset.day;tab='today';render()});
+ wireHead();$$('.dial [data-day]').forEach(p=>p.onclick=()=>{day=+p.dataset.day;tab='today';peek=true;render()});$$('[data-rw]').forEach(b=>b.onclick=()=>reviewSheet(+b.dataset.rw));
  $('#ab').onclick=()=>{const kg=+$('#kg').value,cm=+$('#cm').value;if(!kg&&!cm)return toast('Enter a weight or a waist measurement first');b.push({at:Date.now(),kg:kg||null,cm:cm||null});save();render(1)};
  $$('[data-db]').forEach(x=>x.onclick=()=>{b.splice(+x.dataset.db,1);save();render(1)});
  $$('[data-shot]').forEach(x=>x.onclick=()=>shot(+x.dataset.shot));
@@ -180,8 +259,9 @@ async function shot(d){
  const add=()=>pickFile('image/*',async f=>{try{const u=URL.createObjectURL(f),i=new Image();i.src=u;await i.decode();const k=Math.min(1,1400/Math.max(i.width,i.height)),c=document.createElement('canvas');c.width=i.width*k;c.height=i.height*k;c.getContext('2d').drawImage(i,0,0,c.width,c.height);URL.revokeObjectURL(u);
   const b=await new Promise(r=>c.toBlob(r,'image/jpeg',.85));await put('shot',d,await b.arrayBuffer());closeAll();render(1);toast(`Day ${d} photo saved`)}catch{toast('That photo could not be opened. Try another one.')}});
  const b=await get('shot',d);if(!b)return add();
- const first=(await keys('shot')).sort((a,b)=>a-b)[0],fb=first<d?await get('shot',first):null,u=x=>URL.createObjectURL(new Blob([x],{type:'image/jpeg'}));
- const s=sheet(`<h1>Day ${d}</h1><div class="${fb?'two':''}" style="margin:14px 0">${fb?`<figure><img class="card-scan" alt="Day ${first}" src="${u(fb)}"><figcaption>Day ${first}</figcaption></figure>`:''}<figure><img class="card-scan" alt="Day ${d}" src="${u(b)}"><figcaption>Day ${d}</figcaption></figure></div><div class="btns"><button class="btn alt" id="rp">Replace photo</button><button class="btn line" id="dl">Delete photo</button></div>`);
+ const first=(await keys('shot')).filter(k=>typeof k==='number').sort((a,b)=>a-b)[0],fb=first<d?await get('shot',first):null,u=x=>URL.createObjectURL(new Blob([x],{type:'image/jpeg'}));
+ const s=sheet(`<h1>${fb?`Day ${first} to day ${d}`:`Day ${d}`}</h1>${fb?`<div class="cmp" style="--x:50%"><img alt="Day ${d}" src="${u(b)}"><img alt="Day ${first}" src="${u(fb)}"><input type="range" min="0" max="100" value="50" aria-label="Slide between day ${first} and day ${d}"></div><p class="soft small" style="margin-top:8px">Drag across the photo. Day ${first} is on the left. Same spot, light and pose each week makes this work best.</p>`:`<img class="card-scan" alt="Day ${d}" src="${u(b)}">`}<div class="btns"><button class="btn alt" id="rp">Replace photo</button><button class="btn line" id="dl">Delete photo</button></div>`);
+ const rg=$('.cmp input',s);if(rg)rg.oninput=()=>rg.parentNode.style.setProperty('--x',rg.value+'%');
  $('#rp',s).onclick=add;$('#dl',s).onclick=async()=>{if(confirm(`Delete the day ${d} photo?`)){await del('shot',d);closeAll();render(1)}}}
 
 // ---------- Reminders
@@ -195,7 +275,7 @@ function reminders(){
  <div class="setrow"><span><h3>Meals and snacks</h3><span class="soft small">Six a day, at your meal times</span></span>${sw('meals',R.meals,'Meal reminders')}</div>
  <div class="setrow"><span><h3>Water</h3><span class="soft small">Four nudges a day</span></span>${sw('water',R.water,'Water reminders')}</div>
  <div class="setrow"><span><h3>Supplements</h3><span class="soft small">With your first meal</span></span>${sw('vit',R.vit,'Supplement reminders')}</div>
- <div class="setrow"><span><h3>Progress photos</h3><span class="soft small">Fridays, 07:15</span></span>${sw('photo',R.photo,'Photo reminders')}</div>
+ <div class="setrow"><span><h3>Progress photos</h3><span class="soft small">Once a week, 07:15</span></span>${sw('photo',R.photo,'Photo reminders')}</div>
  <div class="btns"><button class="btn" id="cal">Add to my calendar</button></div>
  <h2>Adding them on iPhone</h2><ol class="steps" style="margin-top:12px"><li>Tap Add to my calendar, then Save to Files.</li><li>Open the saved file in the Files app and tap Add All.</li><li>Choose New Calendar and call it Redline. If your times change, delete that calendar and add them again.</li></ol>
  ${'Notification'in window?`<div class="setrow"><span><h3>Alerts while Redline is open</h3><span class="soft small">Useful with the phone propped up in the kitchen</span></span>${sw('_open',S.alerts,'Alerts while open')}</div>`:''}`;
@@ -206,7 +286,7 @@ function reminders(){
 async function sendFile(name,text,type){const f=new File([text],name,{type});try{if(navigator.canShare?.({files:[f]}))return await navigator.share({files:[f]})}catch(e){if(e.name==='AbortError')return}
  const a=document.createElement('a');a.href=URL.createObjectURL(f);a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),6e4);toast(`${name} saved`)}
 const fired=new Set();setInterval(async()=>{if(!S.alerts||!pack||!('Notification'in window)||Notification.permission!=='granted')return;const n=new Date(),d=today();if(d<1||d>76)return;const hm=`${String(n.getHours()).padStart(2,'0')}:${String(n.getMinutes()).padStart(2,'0')}`,R=S.rem,o=[];
- if(R.meals){const i=S.times.indexOf(hm);if(i>=0&&S.plan[d]?.[i]!=='skip'){const r=rec(S.plan[d]?.[i]);o.push(r?r.title:`${nm[slots()[i]]} time`)}}if(R.abs&&hm===R.absTime&&P.isAbs(d))o.push('Abs workout');if(R.ch&&hm===R.chTime&&R.chDays.includes(n.getDay())&&chOf(d))o.push(`Challenge: ${chOf(d).name}`);
+ if(R.meals){const i=S.times.indexOf(hm);if(i>=0&&S.plan[d]?.[i]!=='skip'&&!P.pauseLeft(S.start)){const r=rec(S.plan[d]?.[i]);o.push(r?r.title:`${nm[slots()[i]]} time`)}}if(R.abs&&hm===R.absTime&&P.isAbs(d))o.push('Abs workout');if(R.ch&&hm===R.chTime&&R.chDays.includes(n.getDay())&&chOf(d))o.push(`Challenge: ${chOf(d).name}`);
  for(const t of o){const k=d+hm+t;if(fired.has(k))continue;fired.add(k);const g=await navigator.serviceWorker?.getRegistration();g?g.showNotification('Redline',{body:t,icon:'icons/icon-192.png'}):toast(t)}},15000);
 
 // ---------- Settings
@@ -223,7 +303,7 @@ function settings(first){first=first===true;
  `<h1>Settings</h1><section class="appbox"><img src="icons/icon-192.png" alt="" width="56" height="56"><span><h3>Redline ${VERSION}</h3><span class="soft small" id="us" role="status">${newVersion?'A new version is ready':'Check whether there’s a newer version'}</span></span></section><div class="btns" style="margin-top:10px"><button class="btn ${newVersion?'':'alt'}" id="cu">${newVersion?'Update now':'Check for updates'}</button></div>
  <h2>Your plan</h2>${start()}<h2>Meal planning</h2><div class="setrow"><span><h3>Plan from every stage</h3><span class="soft small">Off keeps planning to each phase’s recipes</span></span>${sw('any2',S.anyStage,'Plan from every stage')}</div>${planning()}
  <h2>Meal times</h2>${times()}
- <h2>Reminders and training</h2>${go('rm','Reminders','Alerts for workouts, meals, water and photos')}${go('co','Challenge order','Match the order your group used')}${go('dr','Daily rules','What the plan asks for each day')}
+ <h2>Reminders and training</h2>${go('ps','Pause the plan','For illness, holidays or a hectic week')}${go('rm','Reminders','Alerts for workouts, meals, water and photos')}${go('co','Challenge order','Match the order your group used')}${go('dr','Daily rules','What the plan asks for each day')}
  <h2>Your data</h2>${go('bk','Save a backup','Your plan, ticks and measurements, not photos')}${go('rs','Restore a backup','Replaces what’s in the app now')}${go('np','Load a programme file','For new recipes or workouts. Your ticks stay')}
  <p class="soft small" style="margin-top:14px">Everything is stored on this phone. Deleting the app deletes it, so save a backup now and then.</p>`;
  s.scrollTop=y;
@@ -236,8 +316,8 @@ function settings(first){first=first===true;
   try{const v=await latest();if(v!==VERSION){newVersion=true;u.textContent=`Version ${v} is ready`;b.textContent='Update now';b.classList.remove('alt');render(1)}else{u.textContent='You have the latest version';b.textContent='Check for updates'}}
   catch{u.textContent='Couldn’t check. You need to be online';b.textContent='Try again'}b.disabled=false};
  $('[data-sw=any2]',s).onclick=()=>{S.anyStage=!S.anyStage;save();d();render(1)};
- $('#rm',s).onclick=reminders;$('#co',s).onclick=reorder;$('#dr',s).onclick=rulesSheet;$('#np',s).onclick=pickPack;$('#bk',s).onclick=()=>sendFile(`redline-backup-${iso(new Date())}.json`,JSON.stringify({format:'redline-backup',state:S}),'application/json');
- $('#rs',s).onclick=()=>pickFile('',async f=>{try{const x=JSON.parse(await f.text());if(x.format!=='redline-backup'||!x.state?.start)throw 0;if(!confirm('Replace everything in the app with this backup?'))return;replaceState(x.state);day=clamp(today());closeAll();render();toast('Backup restored')}catch{toast('That is not a Redline backup file')}})};d()}
+ $('#ps',s).onclick=pauseSheet;$('#rm',s).onclick=reminders;$('#co',s).onclick=reorder;$('#dr',s).onclick=rulesSheet;$('#np',s).onclick=pickPack;$('#bk',s).onclick=()=>sendFile(`redline-backup-${iso(new Date())}.json`,JSON.stringify({format:'redline-backup',state:S}),'application/json');
+ $('#rs',s).onclick=()=>pickFile('',async f=>{try{const x=JSON.parse(await f.text());if(x.format!=='redline-backup'||!x.state?.start)throw 0;if(!confirm('Replace everything in the app with this backup?'))return;replaceState(x.state);sync();day=clamp(today());closeAll();render();toast('Backup restored')}catch{toast('That is not a Redline backup file')}})};d()}
 
 // ---------- Sheets
 const lock=()=>document.body.style.overflow=sheets.children.length?'hidden':'';
@@ -254,4 +334,4 @@ async function update(){toast('Updating…');try{const r=await navigator.service
 async function latest(){const r=await fetch('version.json?'+Date.now(),{cache:'no-store'});if(!r.ok)throw 0;return(await r.json()).version}
 async function check(){try{if(await latest()!==VERSION&&!newVersion){newVersion=true;if(pack&&!sheets.children.length&&!$('#player-root').children.length)render(1)}}catch{}}
 let last=iso(new Date());document.addEventListener('visibilitychange',()=>{if(document.visibilityState!=='visible')return;check();const n=iso(new Date());if(n!==last){last=n;day=clamp(today());if(pack&&!sheets.children.length&&!$('#player-root').children.length)render()}});
-(async()=>{try{pack=await get('kv','pack')}catch{toast('This browser is blocking storage, so Redline cannot save anything.')}day=clamp(today());render();check();if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{})})();
+(async()=>{try{pack=await get('kv','pack');if(pack)C.repair(pack)}catch{toast('This browser is blocking storage, so Redline cannot save anything.')}day=clamp(today());render();check();if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{})})();

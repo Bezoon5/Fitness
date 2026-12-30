@@ -20,11 +20,13 @@ The programme file holds the recipes, photos and workouts. **It is deliberately 
 
 ## What it does
 
-- **Today**: six meals with times, water, abs, the week's challenge, supplements and photo days.
-- **Train**: guided timers with voice cues, form tips, best times and a movable challenge order.
-- **Food**: a one-tap week planner, searchable recipes and the swap lists.
+- **Today**: six meals with times, water, abs, the week's challenge, tonight's prep for tomorrow, and an optional energy, sleep and mood check-in.
+- **Train**: guided timers with a warm-up, cool-down and voice cues, easier and harder versions, no-rope and knee-friendly swaps, and best times to beat.
+- **Food**: a one-tap planner, prep mode, step-by-step cook mode with timers, favourites, eating out, "use what I have", skipping and protein bars.
 - **Shop**: a list built from your plan, merged by product and aisle.
-- **Progress**: streak, sessions, measurements and Friday photos.
+- **Progress**: streak, weekly reviews, trends, measurements and a before-and-after photo slider.
+- **Life happens**: pause for illness or holidays, or pick up where you left off after missed days.
+- **After day 76**: a lasting five days on, weekends off routine.
 - **Reminders**: a calendar file with alerts, so they fire when the app is closed.
 
 Everything is stored on the phone and works offline. Use **Settings > Save a backup** now and then.
