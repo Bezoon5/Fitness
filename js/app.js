@@ -6,7 +6,7 @@ import {cook} from './cook.js';
 import {camera,canCamera} from './camera.js';
 import {play} from './player.js';
 import * as P from './plan.js';
-const VERSION='1.8.0';
+const VERSION='1.9.0';
 const $=(q,r=document)=>r.querySelector(q),$$=(q,r=document)=>[...r.querySelectorAll(q)];
 const view=$('#view'),tabs=$('#tabs'),sheets=$('#sheet-root');
 let pack=null,tab='today',day=1,foodTab='plan',filter={type:'all',phase:0,kind:'all',q:''},shopFrom=null,shopLen=7,newVersion=false,peek=false;
@@ -63,27 +63,33 @@ function nextUp(){const t=today();if(t<1||t>76||P.pauseLeft(S.start))return'';co
  return P.isAbs(t)&&!l.abs?'Abs still to do today':(l.w||0)<S.water*1000?`${+(S.water-(l.w||0)/1000).toFixed(2)} litres of water to go`:'Everything done for today'}
 function titleScreen(){
  if(!pack||$('#title'))return;const g=glance(),nx=nextUp(),from=document.activeElement,el=document.createElement('div');el.id='title';el.tabIndex=-1;el.setAttribute('role','dialog');el.setAttribute('aria-modal','true');el.setAttribute('aria-label','Redline. Your progress');
- const back=-(g.d-1)/75*270;
- el.innerHTML=`<div class="in"><h1>Redline</h1><div class="sweep" style="--a:${back}deg;--b:${270+back}deg">${dial(d=>g.t<1?0:score(d),g.d,`Day ${g.d} of 76`)}</div><p class="line">${esc(g.line)}</p>
+ el.innerHTML=`<div class="in"><h1>Redline</h1><div class="sweep">${dial(d=>g.t<1?0:score(d),g.d,`Day ${g.d} of 76`)}</div><p class="line">${esc(g.line)}</p>
  <div class="gl">${g.bars.map(([n,v,x])=>`<div><span>${n}</span><i><b style="--w:${Math.round(Math.min(1,v)*100)}%"></b></i><strong>${x}</strong></div>`).join('')}</div>${nx?`<p class="soft nx">${esc(nx)}</p>`:''}</div>
  <div class="foot"><button class="btn" id="tgo">${g.t<1?'Get ready':g.done?'Keep going':'Go to today'}</button><button class="plain" id="tsh">Share my progress</button></div>`;
  document.body.append(el);document.body.style.overflow='hidden';
- const big=$('.big',el);if(g.t>=1&&!g.done&&!matchMedia('(prefers-reduced-motion: reduce)').matches){const t0=performance.now();const f=n=>{if(!el.isConnected)return;const p=Math.min(1,(n-t0)/1500);big.textContent=p<.5?Math.max(1,Math.round(76*p*2)):Math.round(76-(76-g.d)*(p-.5)*2);if(p<1)requestAnimationFrame(f)};big.textContent=1;requestAnimationFrame(f)}
+ // One position drives both the needle and the number, so they always agree and finish on the right day
+ const big=$('.big',el),nd=$('.needle',el);if(!g.done&&!matchMedia('(prefers-reduced-motion: reduce)').matches){const UP=940,HOLD=120,DOWN=940,ease=p=>(1-Math.cos(Math.PI*p))/2;let t0;
+  const at=v=>{nd.setAttribute('transform',`rotate(${((v-g.d)/75*270).toFixed(2)} 170 170)`);big.textContent=Math.round(v)};
+  const f=n=>{if(!el.isConnected)return;t0??=n;const e=n-t0;if(e>=UP+HOLD+DOWN){nd.removeAttribute('transform');big.textContent=g.d;return}
+   at(e<UP?1+75*ease(e/UP):e<UP+HOLD?76:76-(76-g.d)*ease((e-UP-HOLD)/DOWN));requestAnimationFrame(f)};at(1);requestAnimationFrame(f)}
  const close=()=>{el.classList.add('bye');lock();setTimeout(()=>el.remove(),matchMedia('(prefers-reduced-motion: reduce)').matches?0:220);from?.focus?.({preventScroll:true})};
  $('#tgo',el).onclick=()=>{tab='today';peek=false;day=clamp(today());render();close()};$('#tsh',el).onclick=shareCard;el.focus({preventScroll:true});el._close=close}
+// Fills a phone screen (9:16). Nothing private such as weight or photos goes on it.
 async function shareCard(){
- const g=glance(),c=document.createElement('canvas'),x=c.getContext('2d'),W=1080,H=1350;c.width=W;c.height=H;await document.fonts.load('italic 700 90px "Instrument Sans"').catch(()=>{});
- const F=(s,w=700,it='')=>x.font=`${it} ${w} ${s}px "Instrument Sans", sans-serif`;try{x.fontStretch='extra-condensed'}catch{}
- x.fillStyle='#eceff2';x.fillRect(0,0,W,H);x.textAlign='center';x.fillStyle='#121a21';F(104,700,'italic');x.fillText('Redline',W/2,150);
- const k=2.55,ox=W/2-170*k,oy=175,ln=(a,r0,r1,col,w)=>{const p=pt(r0,a),q=pt(r1,a);x.strokeStyle=col;x.lineWidth=w*k;x.beginPath();x.moveTo(ox+p[0]*k,oy+p[1]*k);x.lineTo(ox+q[0]*k,oy+q[1]*k);x.stroke()};
- for(let d=1;d<=76;d++){const hot=d>=59,s=g.t<1?0:score(d);ln(ang(d),124,150,hot?'#e9b3bd':'#c2cbd3',4.6);if(s>0)ln(ang(d),124,124+26*Math.min(1,s),hot?'#cf1230':'#0a5f80',4.6)}
- if(!g.done){const a=ang(g.d),P4=[pt(163,a-.013),pt(115,a-.05),pt(115,a+.05),pt(163,a+.013)];x.fillStyle='#cf1230';x.beginPath();P4.forEach((p,i)=>x[i?'lineTo':'moveTo'](ox+p[0]*k,oy+p[1]*k));x.fill()}
- x.fillStyle='#121a21';F(250,700,'italic');x.fillText(g.d,W/2-8,oy+200*k);x.fillStyle='#4d5b66';F(42,500);x.fillText(g.done?'days finished':'day of 76',W/2,oy+226*k+18);
- x.fillStyle='#121a21';F(52,700);x.fillText(g.line,W/2,985);
- g.bars.forEach(([n,v,t],i)=>{const y=1075+i*82;x.textAlign='left';x.fillStyle='#121a21';F(38,600);x.fillText(n,110,y+14);x.fillStyle='#dfe5ea';x.beginPath();x.roundRect(370,y-14,440,30,10);x.fill();if(v>0){x.fillStyle='#0a5f80';x.beginPath();x.roundRect(370,y-14,Math.max(20,440*Math.min(1,v)),30,10);x.fill()}x.textAlign='right';x.fillStyle='#121a21';F(42,700);x.fillText(t,970,y+15)});
- const b=await new Promise(r=>c.toBlob(r,'image/png')),f=new File([b],`redline-day-${g.d}.png`,{type:'image/png'});
- try{if(navigator.canShare?.({files:[f]}))return await navigator.share({files:[f]})}catch(e){if(e.name==='AbortError')return}
- const a=document.createElement('a');a.href=URL.createObjectURL(f);a.download=f.name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),6e4);toast('Progress picture saved')}
+ const g=glance(),c=document.createElement('canvas'),x=c.getContext('2d'),W=1080,H=1920,INK='#121a21',SOFT='#4d5b66',RED='#cf1230',TEAL='#0a5f80';c.width=W;c.height=H;await Promise.all(['italic 700','700'].map(f=>document.fonts.load(f+' 90px "Instrument Sans"'))).catch(()=>{});
+ const F=(s,w=700,it='')=>x.font=`${it} ${w} ${s}px "Instrument Sans", sans-serif`,say=(t,px,py,s,w,col,it,max=920)=>{do F(s,w,it);while(x.measureText(t).width>max&&(s-=2)>20);x.fillStyle=col;x.fillText(t,px,py)};
+ x.fillStyle='#eceff2';x.fillRect(0,0,W,H);x.fillStyle=RED;x.fillRect(0,0,W,24);x.textAlign='center';try{x.fontStretch='extra-condensed'}catch{}say('Redline',W/2,240,150,700,INK,'italic');
+ const k=3.05,ox=W/2-170*k,oy=275,X=p=>ox+p[0]*k,Y=p=>oy+p[1]*k,ln=(a,r0,r1,col,w)=>{const p=pt(r0,a),q=pt(r1,a);x.strokeStyle=col;x.lineWidth=w*k;x.beginPath();x.moveTo(X(p),Y(p));x.lineTo(X(q),Y(q));x.stroke()};
+ for(let d=1;d<=76;d++){const hot=d>=59,s=g.t<1?0:score(d);ln(ang(d),124,150,hot?'#e9b3bd':'#c2cbd3',4.6);if(s>0)ln(ang(d),124,124+26*Math.min(1,s),hot?RED:TEAL,4.6)}
+ x.strokeStyle=RED;x.lineWidth=3*k;x.beginPath();x.arc(ox+170*k,oy+170*k,157*k,ang(58.5),ang(76.3));x.stroke();
+ for(let w=1;w<=11;w++){const p=pt(103,ang(w*7-3));say(String(w),X(p),Y(p)+5*k,44,600,SOFT)}
+ if(!g.done){const a=ang(g.d);x.fillStyle=RED;x.beginPath();[pt(163,a-.013),pt(115,a-.05),pt(115,a+.05),pt(163,a+.013)].forEach((p,i)=>x[i?'lineTo':'moveTo'](X(p),Y(p)));x.fill()}
+ say(String(g.d),W/2-10,oy+200*k,290,700,INK,'italic');try{x.fontStretch='normal'}catch{}say(g.done?'days finished':'day of 76',W/2,oy+226*k+8,46,500,SOFT);
+ say(g.line,W/2,1250,66,700,INK);
+ g.bars.forEach(([n,v,t],i)=>{const y=1375+i*96;x.textAlign='left';say(n,80,y+15,44,600,INK,'',262);x.fillStyle='#dfe5ea';x.beginPath();x.roundRect(370,y-20,450,40,20);x.fill();if(v>0){x.fillStyle=TEAL;x.beginPath();x.roundRect(370,y-20,Math.max(40,450*Math.min(1,v)),40,20);x.fill()}x.textAlign='right';say(t,1000,y+17,50,700,INK,'',165)});
+ const L=Object.entries(S.log),n=f=>L.filter(f).length;x.textAlign='center';
+ [[n(([d])=>score(+d)>=.75),'strong days'],[n(([,l])=>l.ch),'challenges'],[n(([,l])=>l.abs),'abs sessions']].forEach(([v,t],i)=>{const cx=80+920/6*(2*i+1);try{x.fontStretch='extra-condensed'}catch{}say(String(v),cx,1755,110,700,TEAL,'italic');try{x.fontStretch='normal'}catch{}say(t,cx,1812,38,500,SOFT,'',290)});
+ await sharePng(c,`redline-day-${g.d}.png`,'Progress picture saved')}
 
 // ---------- Today
 const score=d=>P.score(S.log[d],d,S.water,S.plan[d]);
