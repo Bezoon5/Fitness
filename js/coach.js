@@ -38,13 +38,13 @@ export function timers(step){
  return out}
 
 // ---- Missed days and weekly review
-const active=l=>!!l&&((l.m||[]).some(Boolean)||l.w>0||l.abs||l.ch||l.hi||l.run||l.vit);
+const active=l=>!!l&&((l.m||[]).some(Boolean)||l.w>0||l.abs||l.ch||l.hi||l.run||l.sport||l.vit);
 export function missed(S,t){let n=0;for(let d=Math.min(t,P.DAYS+1)-1;d>0&&!active(S.log[d]);d--)n++;return n>=2&&t<=P.DAYS?{n,from:t-n}:null}
 export function review(S,w){
  const a=(w-1)*7+1,b=Math.min(P.DAYS,w*7),D=[];for(let d=a;d<=b;d++)D.push(d);
  let slots=0,ate=0,water=0,vit=0,abs=0,absMax=0,ch=0,best=null,scores=[];const f={e:[],s:[],m:[]};
  D.forEach(d=>{const l=S.log[d]||{},p=S.plan[d]||[];for(let i=0;i<6;i++)if(p[i]!=='skip'){slots++;if(l.m?.[i])ate++}
-  if((l.w||0)>=S.water*1000)water++;if(l.vit)vit++;if(P.isAbs(d)){absMax++;if(l.abs)abs++}if(l.ch||l.hi||l.run)ch++;for(const k in f)if(l.f?.[k])f[k].push(l.f[k]);
+  if((l.w||0)>=S.water*1000)water++;if(l.vit)vit++;if(P.isAbs(d)){absMax++;if(l.abs)abs++}if(l.ch||l.hi||l.run||l.sport)ch++;for(const k in f)if(l.f?.[k])f[k].push(l.f[k]);
   const s=P.score(S.log[d],d,S.water,p);scores.push(s);if(s>0&&(!best||s>best.s))best={d,s}});
  const n=D.length,avg=x=>x.length?x.reduce((p,q)=>p+q,0)/x.length:null;
  const areas=[['meals',slots?ate/slots:1,`Food: you ticked ${ate} of ${slots}. Plan the week and shop for it before Monday.`],['water',water/n,`Water: you hit your target on ${water} of ${n} days. Have half a litre before each meal.`],['abs',absMax?abs/absMax:1,`Abs: you did ${abs} of ${absMax}. Set a morning reminder, it’s only about 10 minutes.`],['challenge',Math.min(1,ch/3),`Training: ${ch?`done ${ch===1?'once':ch+' times'}`:'not done'}. Aim for three sessions, and put them in your calendar now.`],['vit',vit/n,`Supplements: taken on ${vit} of ${n} days. Keep them next to your breakfast.`]];
@@ -73,8 +73,28 @@ const FIRST={'Goblet Squats':['Half Squats','Glute Bridges','Romanian Deadlifts'
  'Run':['Cycle','Brisk Walk','Standing Marches'],'Cycle':['Brisk Walk','Standing Marches']};
 const fits=(n,S)=>!(S.kit?.db===0&&NODB[n])&&!(S.kit?.bench===false&&NOBENCH[n]);
 // What to offer: best matches first, then the rest of the list in groups. Never something already swapped out, or a rope you don't have.
-export function options(key,S){const ok=n=>n!==key&&fits(n,S)&&!(n in(S.swaps||{}))&&(S.rope||!NOROPE[n]&&n!=='Battle Rope Marches');if(key==='Run'||key==='Cycle')return{best:FIRST[key].filter(ok),more:[]};
+export function options(key,S){const ok=n=>n!==key&&!barred(n,S)&&fits(n,S)&&!(n in(S.swaps||{}))&&(S.rope||!NOROPE[n]&&n!=='Battle Rope Marches');if(key==='Run'||key==='Cycle')return{best:FIRST[key].filter(ok),more:[]};
  const g=GROUPS.find(x=>x[1].includes(key)),best=(FIRST[key]||NOROPE[key]&&[NOROPE[key],...g[1].filter(n=>n!==key).slice(0,3),'Fast Punches','Standing Marches'].filter((n,i,a)=>a.indexOf(n)===i)||g?.[1].filter(n=>n!==key).slice(0,5)||['Standing Marches','Half Squats','Plank']).filter(ok);return{best,more:GROUPS.map(([t,L])=>[t,L.filter(n=>ok(n)&&!best.includes(n))]).filter(x=>x[1].length)}}
+// ---- Kinds of movement you'd rather avoid, or want more of. S.like: {type: -1 avoid, 1 more}
+// alt: what to do instead, best first. nat: the closest match for one move.
+export const KIND={
+ squat:['Squats','Every squat, with or without weights',['Goblet Squats','Thrusters','Bodyweight Squats','Half Squats','Sumo Squats','Prisoner Squats','Jump Squats','Side to Side Squats','Squat Kicks','Squat Uppercuts','Squat and Slam','Battle Rope Squats','Deep Squat Rope Slams'],['Romanian Deadlifts','Glute Bridges','Step-Ups','Dumbbell Swings','Standing Marches'],{'Thrusters':'Push Press','Squat Uppercuts':'Shadow Uppercuts','Squat Kicks':'Standing Knee to Elbow','Squat and Slam':'Overhead Slams','Battle Rope Squats':'Battle Rope Slams','Deep Squat Rope Slams':'Battle Rope Slams','Jump Squats':'Step Jacks','Side to Side Squats':'Side Steps','Sumo Squats':'Glute Bridges','Prisoner Squats':'Glute Bridges','Bodyweight Squats':'Glute Bridges','Half Squats':'Leg Swings'}],
+ lunge:['Lunges and step-ups','One leg at a time',['Reverse Lunges','Step-Ups'],['Romanian Deadlifts','Glute Bridges','Dumbbell Swings','Goblet Squats']],
+ jump:['Jumping','Anything where both feet leave the floor',['Burpees','Jump Squats','Jumping Jacks','High Knees','Battle Rope High Knees','Fast Feet','Quick Feet','Side to Side Jumps','Easy Jog on the Spot'],['Step Jacks','Side Steps','Standing Marches','Fast Punches'],{'Burpees':'Step-Back Burpees','Jumping Jacks':'Step Jacks','High Knees':'Standing Marches','Battle Rope High Knees':'Battle Rope Marches','Side to Side Jumps':'Side Steps','Fast Feet':'Standing Marches','Quick Feet':'Standing Marches','Easy Jog on the Spot':'Standing Marches'}],
+ burpee:['Burpees','Both kinds',['Burpees','Step-Back Burpees'],['Push Ups','Mountain Climbers','Inch Worms','Step Jacks']],
+ push:['Push ups and chest presses','Pushing with your chest and arms',['Push Ups','Dumbbell Bench Press','Dumbbell Floor Press','Bench Dips'],['Shoulder Press','Tricep Extensions','Fast Punches','Shadow Uppercuts']],
+ over:['Overhead lifts','Weights or arms above your head',['Shoulder Press','Push Press','Thrusters','Tricep Extensions','Overhead Slams','Side to Side Slams'],['Dumbbell Bench Press','Hammer Curls','Push Ups','Fast Punches'],{'Thrusters':'Goblet Squats','Tricep Extensions':'Bench Dips','Overhead Slams':'Fast Punches','Side to Side Slams':'Low Arm Sweeps'}],
+ hinge:['Deadlifts and swings','Bending at the hips with a flat back',['Romanian Deadlifts','Dumbbell Swings','Bent-Over Rows','Dumbbell High Pulls'],['Glute Bridges','Reverse Lunges','Hammer Curls','Superman'],{'Bent-Over Rows':'Hammer Curls'}],
+ plank:['Planks','Holding yourself up on hands or elbows',['Plank','Side Plank, left','Side Plank, right','Plank Shoulder Taps','Plank Knee to Elbow','Mountain Climbers','Renegade Rows','Inch Worms'],['Standing Knee to Elbow','Heel Taps','Superman','Standing Marches'],{'Renegade Rows':'Bent-Over Rows','Mountain Climbers':'Standing Knee to Elbow'}],
+ crunch:['Crunches and leg raises','Core work lying on your back',['Basic Crunches','Reverse Crunches','Overhead Crunches','Bicycle Crunches','Russian Twists','Heel Taps','Leg Raises','Leg Sliders','Scissors','Criss Crosses','Flutter Kicks'],['Plank','Standing Knee to Elbow','Superman','Glute Bridges']],
+ punch:['Punches','Boxing-style moves',['Fast Punches','Shadow Uppercuts'],['Fast Arm Circles','Step Jacks','Standing Marches']],
+ rope:['Battle rope','Every rope move',['Battle Rope Whips','Battle Rope Uppercuts','Battle Rope Slams','Battle Rope Marches','Battle Rope Russian Twists','Battle Rope High Knees','Battle Rope Squats','Deep Squat Rope Slams','Motorcycle Whips','Rainbow Slams','Double Whips','Snake Whips'],['Fast Punches','Overhead Slams','Straight Arm Pulses','Low Arm Sweeps','Step Jacks']]};
+export const kindsOf=n=>Object.keys(KIND).filter(k=>KIND[k][2].includes(n));
+const LAST=['Standing Marches','Glute Bridges','Fast Punches','Plank','Superman','Step Jacks','Hammer Curls','Fast Arm Circles','Heel Taps','Side Steps','Leg Swings'],HEAVY=/^(Dumbbell|Goblet|Thrusters|Bent-Over|One-Arm|Shoulder Press|Push Press|Romanian|Renegade|Hammer|Tricep|Step-Ups|Reverse Lunges|Bench)/;
+const barred=(n,S)=>kindsOf(n).some(k=>S.like?.[k]===-1);
+// Weights only stand in inside a weights session. taken: moves already in this workout, so one doesn't turn up twice
+function standIn(n,S,taken,weights){const ks=kindsOf(n).filter(k=>S.like[k]===-1),nat=ks.map(k=>KIND[k][4]?.[n]).filter(Boolean),alt=ks.flatMap(k=>KIND[k][3]),fine=m=>m!==n&&!barred(m,S)&&fits(m,S)&&(weights||!HEAVY.test(m))&&(S.rope||!NOROPE[m]&&m!=='Battle Rope Marches')&&!(S.knees&&KNEES[m])&&!(m in(S.swaps||{}));
+ const L=[...nat,...alt,...LAST].filter((m,i,a)=>a.indexOf(m)===i&&fine(m)),liked=m=>kindsOf(m).some(k=>S.like[k]===1);return L.find(m=>!taken.has(m)&&(nat.includes(m)||alt.includes(m))&&liked(m))||L.find(m=>!taken.has(m))||L[0]||null}
 const HOLD=/^(Plank|Side Plank.*)$/,QUICK=/^(Battle Rope (Whips|Uppercuts|Slams|Marches|High Knees)|Motorcycle Whips|Rainbow Slams|Double Whips|Snake Whips|Fast .*|Quick Feet|Shadow Uppercuts|Straight Arm Pulses|Low Arm Sweeps|Overhead Slams|Side to Side Slams|High Knees|Standing Marches|Jumping Jacks|Step Jacks|Side Steps|Side to Side Jumps)$/;
 const KMS={'½ kilometre':.5,'1 kilometre':1,'3 kilometres':3};
 // Keep the effort sensible: 100 rope whips is not 100 push ups, and a plank is held rather than counted
@@ -82,15 +102,18 @@ export function dose(from,to,q){if(!q)return q;
  if(HOLD.test(to)){if(HOLD.test(from)||/second/.test(q))return q;if(/failure/i.test(q))return'As long as you can hold';const s=/^(\d+) sets/.exec(q);return s?`${s[1]} holds of 30 seconds`:'30 seconds'}
  if(/hold/i.test(q))return'As many as you can';
  return q.replace(/(\d+) reps/,(_,n)=>{n=+n;if(QUICK.test(from)&&!QUICK.test(to))n=Math.max(5,Math.round(n/4/5)*5);else if(!QUICK.test(from)&&QUICK.test(to))n=Math.max(20,n*3);return`${QUICK.test(to)?n:Math.min(n,20)} reps`})}
-export function adapt(w,S){const sw=S.swaps||{};
+export function adapt(w,S){const sw=S.swaps||{},avoid=Object.values(S.like||{}).includes(-1),weights=/^hi-/.test(w.id||''),taken=new Set((w.sets?w.sets.flatMap(s=>s.items):w.items||[]).map(x=>x.n)),was=new Map();
  const kit=x=>{let n=x.n,q=x.q;if(S.kit?.bench===false&&NOBENCH[n])n=NOBENCH[n];if(S.kit?.db===0&&NODB[n])n=NODB[n];if(S.knees&&KNEES[n]&&(S.rope||!NOROPE[n])){if(/^Run/.test(n)&&KM[q])q=KM[q];n=KNEES[n]}if(!S.rope&&NOROPE[n]){n=NOROPE[n];if(S.knees&&KNEES[n])n=KNEES[n]}return n===x.n?x:{...x,n,q,was:x.n}};
- const one=x=>{const y=kit(x),k=[x.n,y.n].map(family).find(f=>f in sw);if(k===undefined)return y;
+ const one=x=>{const y=kit(x),k=[x.n,y.n].map(family).find(f=>f in sw);
+  if(k===undefined||sw[k]===k){if(!avoid||k!==undefined||!barred(y.n,S))return y;if(!was.has(y.n)){const m=standIn(y.n,S,taken,weights);was.set(y.n,m);if(m)taken.add(m)}const m=was.get(y.n);return m?{...x,n:m,was:y.n,kind:kindsOf(y.n).find(q=>S.like[q]===-1),q:dose(y.n,m,x.q)}:null}
   let t=sw[k];const seen=new Set([k]);while(t&&t in sw&&!seen.has(t)){seen.add(t);t=sw[t]}if(!t)return null;if(!S.rope&&NOROPE[t])t=NOROPE[t];
   const out={...x,n:t,was:x.n,key:k};
   if(RUNS.includes(x.n)){if(t==='Cycle')return{...out,n:KNEES[x.n],q:KM[x.q]||x.q};if(t==='Brisk Walk')return{...out,n:WALK[x.n]||t};const km=KMS[x.q];return km?{...out,q:`${km*6} minutes`,secs:km*360}:out}
   return{...out,q:dose(x.n,t,x.q)}};
  const list=L=>{if(!L.length)return L;const o=L.map(one).filter(Boolean);return o.length?o:[{...L[0],n:'Standing Marches',q:dose(L[0].n,'Standing Marches',L[0].q),was:L[0].n,key:family(L[0].n)}]};
- return{...w,...(w.items&&{items:list(w.items)}),...(w.sets&&{sets:w.sets.map(s=>({...s,items:list(s.items)}))})}}
+ // Favourites take the last two places in a full weights session
+ const fav=L=>{const like=Object.keys(S.like||{}).filter(k=>S.like[k]===1);if(!weights||!like.length||L.length<6)return L;const have=new Set(L.map(x=>x.n)),P=like.flatMap(k=>KIND[k][2]).filter((m,i,a)=>a.indexOf(m)===i&&!barred(m,S)&&fits(m,S)&&(S.rope||!NOROPE[m]&&m!=='Battle Rope Marches')&&!(S.knees&&KNEES[m])&&!(m in sw)&&!have.has(m)).sort((a,b)=>HEAVY.test(b)-HEAVY.test(a));let z=(w.id.length*7)%Math.max(1,P.length);return L.map((x,i)=>{if(i<4||x.key||!P.length||kindsOf(x.n).some(k=>S.like[k]===1))return x;const m=P.splice(z%P.length,1)[0];return{...x,n:m,was:undefined,kind:undefined,fav:true}})};
+ return{...w,...(w.items&&{items:fav(list(w.items))}),...(w.sets&&{sets:w.sets.map(s=>({...s,items:list(s.items)}))})}}
 const it=(n,secs)=>({n,q:'',secs});
 export const WARM={items:[it('Standing Marches',30),it('Arm Circles',30),it('Hip Circles',30),it('Leg Swings',30),it('Half Squats',30),it('Torso Turns',30),it('Step Jacks',30),it('Easy Jog on the Spot',30)]};
 export const COOL={name:'Cool-down',mode:'interval',items:[it('Slow Walk on the Spot',60),it('Thigh Stretch, left',30),it('Thigh Stretch, right',30),it('Hamstring Stretch, left',30),it('Hamstring Stretch, right',30),it('Calf Stretch, left',30),it('Calf Stretch, right',30),it('Chest Stretch',30),it('Child’s Pose',45)]};

@@ -109,7 +109,7 @@ export const listText=(G,wa)=>['Shopping list',...G.map(([t,L])=>[wa?`*${t}*`:t,
 // A skipped slot leaves the day's total, so it neither helps nor hurts.
 // Planned rest days don't count against you
 let restDay=null;export const setRest=f=>{restDay=f};
-export function count(l,d,water,plan=[]){const tr=l?.abs||l?.ch||l?.hi||l?.run,off=!tr&&restDay?.(d)?1:0;const sk=i=>plan?.[i]==='skip',m=(l?.m||[]).filter((x,i)=>x&&!sk(i)).length;return{done:m+((l?.w||0)>=water*1000?1:0)+(l?.vit?1:0)+(tr?1:0),all:9-off-[0,1,2,3,4,5].filter(sk).length}}
+export function count(l,d,water,plan=[]){const tr=l?.abs||l?.ch||l?.hi||l?.run||l?.sport,off=!tr&&restDay?.(d)?1:0;const sk=i=>plan?.[i]==='skip',m=(l?.m||[]).filter((x,i)=>x&&!sk(i)).length;return{done:m+((l?.w||0)>=water*1000?1:0)+(l?.vit?1:0)+(tr?1:0),all:9-off-[0,1,2,3,4,5].filter(sk).length}}
 export function score(l,d,water,plan=[]){if(!l)return 0;const c=count(l,d,water,plan);return c.done/c.all}
 // Calendar file with alarms, in the phone's own local time
 const p2=n=>String(n).padStart(2,'0');
@@ -127,7 +127,7 @@ export function ics(S,pack,from=1){
   if(R.abs){const s=a%2?a+1:a,c=Math.floor((Math.min(74,a+n-1)-s)/2)+1;if(c>0)ev('abs'+z,s,R.absTime,'Abs workout',15,`FREQ=DAILY;INTERVAL=2;COUNT=${c}`)}});
  for(let d=from;d<=DAYS;d++){const dt=dateOf(S.start,d);
   if(R.ch&&R.chDays.includes(dt.getDay())&&challengeNo(d)){const w=pack.workouts.find(x=>x.id===(S.order||pack.order)[challengeNo(d)-1]);ev('ch'+d,d,R.chTime,`Challenge ${challengeNo(d)}: ${w.name}`,30)}
-  const ty=S.tp?.[dt.getDay()];if(R.ch&&ty==='w')ev('hi'+d,d,R.chTime,'Weights HIIT, 20 minutes',20);if(R.ch&&ty==='s')ev('spd'+d,d,R.chTime,'Speed run, 20 minutes',20);if(R.ch&&ty==='r')ev('run'+d,d,R.chTime,'Run',60);
+  const ty=S.tp?.[dt.getDay()];if(R.ch&&ty==='w')ev('hi'+d,d,R.chTime,'Weights HIIT, 20 minutes',20);if(R.ch&&ty==='g')ev('spo'+d,d,S.sport?.t||'18:00',S.sport?.n||'Sport',S.sport?.min||40);if(R.ch&&ty==='s')ev('spd'+d,d,R.chTime,'Speed run, 20 minutes',20);if(R.ch&&ty==='r')ev('run'+d,d,R.chTime,'Run',60);
   if(R.photo&&isPhoto(d))ev('photo'+d,d,'07:15','Progress photo day',5)}
  L.push('END:VCALENDAR');return L.join('\r\n')+'\r\n'}
 export const alarmCount=t=>(t.match(/BEGIN:VEVENT/g)||[]).length;

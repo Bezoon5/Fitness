@@ -2,7 +2,7 @@
 const it=(n,secs)=>({n,q:'',secs});
 // Every session is six moves. The short one uses the first four, so those cover legs, push, pull and heart rate
 export const SESS=[
- {id:'hi-press',name:'Press and Squat',moves:['Goblet Squats','Dumbbell Bench Press','Bent-Over Rows','Dumbbell Swings','Shoulder Press','Mountain Climbers']},
+ {id:'hi-press',name:'Press Power',moves:['Goblet Squats','Dumbbell Bench Press','Bent-Over Rows','Dumbbell Swings','Shoulder Press','Mountain Climbers']},
  {id:'hi-pull',name:'Pull and Hinge',moves:['Romanian Deadlifts','One-Arm Rows, left','One-Arm Rows, right','Thrusters','Bench Dips','High Knees']},
  {id:'hi-full',name:'Full Throttle',moves:['Thrusters','Renegade Rows','Reverse Lunges','Push Ups','Dumbbell High Pulls','Plank Shoulder Taps']},
  {id:'hi-arms',name:'Arms and Engine',moves:['Step-Ups','Push Press','Hammer Curls','Dumbbell Swings','Tricep Extensions','Fast Punches']}];
@@ -17,9 +17,12 @@ export const warmFor=w=>w.short?{items:[it('Standing Marches',20),it('Arm Circle
 export function progress(h,e,max=16){const x={...h,n:(h.n||0)+1};let say='';const up=()=>{x.ok=0;x.bad=0;if(x.lv<3){x.lv++;say=`Next time: ${LV[x.lv-1][0]} seconds on, ${LV[x.lv-1][1]} off.`}else if(x.kg+2<=max){x.kg+=2;x.lv=1;say=`Next time: go up to ${x.kg}kg, with ${LV[0][0]} seconds on and off.`}else if(x.lv<4){x.lv=4;say='Next time: 45 seconds on, 15 off. That’s the top level.'}else say='You’re at the top. Slow each lift down to make it harder.'};
  if(e===1)up();else if(e===2){x.bad=0;x.ok=(x.ok||0)+1;if(x.ok>=2)up();else say='Same again next time, then it steps up.'}else if(e===3){x.ok=0;x.bad=(x.bad||0)+1;if(x.bad>=2){x.bad=0;if(x.lv>1)x.lv--;else if(x.kg>2)x.kg-=2;say='Next time is a notch easier, so you can do it well.'}else say='Tough is fine. Same again next time.'}return{h:x,say}}
 // ---- The week. w weights, c challenge, r run, x rest. Keys are weekdays, Sunday is 0
-export const WEEK={1:'w',3:'c',5:'w',0:'r'},TYPE={w:'Weights HIIT',c:'Challenge',r:'Run',s:'Speed run',x:'Rest'};
+export const WEEK={2:'g',4:'w',6:'w',0:'r'},OLDWEEK={1:'w',3:'c',5:'w',0:'r'},TYPE={w:'Weights HIIT',c:'Challenge',r:'Run',s:'Speed run',g:'Sport',x:'Rest'};
 export const typeOf=(tp,date)=>tp[date.getDay()]||'x';
-export function weekNote(tp){const hard=[1,2,3,4,5,6,0].map(d=>tp[d]==='w'||tp[d]==='c'||tp[d]==='s'),n=hard.filter(Boolean).length;if(n>3)return'That’s a lot of hard days. Two or three a week works best, because you get fitter while you recover.';if(hard.some((x,i)=>x&&hard[(i+1)%7]))return'Two hard days in a row. A day between them helps you recover and work harder.';if(!Object.values(tp).includes('w'))return'No weights this week. Two sessions a week is what the NHS suggests for strength.';return''}
+// name: calories a minute for each kg, from standard activity tables
+export const SPORTS={'Football':7,'Five-a-side':8,'Tennis':7.3,'Badminton':5.5,'Basketball':6.5,'Swimming':6,'Cycling':7,'Golf':4.8,'Rugby':8.3,'Cricket':4.8,'Squash':7.3,'Boxing':7.8,'Yoga':2.5,'Walking':3.8,'Hiking':6};
+export const burn=(n,min,kg)=>Math.round((SPORTS[n]||5)*kg*min/60/10)*10;
+export function weekNote(tp,sport='Football'){const gh=(SPORTS[sport]||5)>=5.5;const hard=[1,2,3,4,5,6,0].map(d=>tp[d]==='w'||tp[d]==='c'||tp[d]==='s'||tp[d]==='g'&&gh),n=hard.filter(Boolean).length;if(n>3)return'That’s a lot of hard days. Two or three a week works best, because you get fitter while you recover.';if(hard.some((x,i)=>x&&hard[(i+1)%7]))return'Two hard days in a row. A day between them helps you recover and work harder.';if(!Object.values(tp).includes('w'))return'No weights this week. The NHS suggests strength work twice a week.';return''}
 // ---- Runs. tr: {date: {run: {min, km, e}}}
 const day=k=>{const[y,m,d]=k.split('-').map(Number);return new Date(y,m-1,d)};
 export const runs=tr=>Object.keys(tr||{}).filter(k=>tr[k].run?.min).sort().map(k=>({k,...tr[k].run}));
