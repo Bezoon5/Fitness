@@ -22,6 +22,8 @@ export const typeOf=(tp,date)=>tp[date.getDay()]||'x';
 // name: calories a minute for each kg, from standard activity tables
 export const SPORTS={'Football':7,'Five-a-side':8,'Tennis':7.3,'Badminton':5.5,'Basketball':6.5,'Swimming':6,'Cycling':7,'Golf':4.8,'Rugby':8.3,'Cricket':4.8,'Squash':7.3,'Boxing':7.8,'Yoga':2.5,'Walking':3.8,'Hiking':6};
 export const burn=(n,min,kg)=>Math.round((SPORTS[n]||5)*kg*min/60/10)*10;
+// Minutes for an everyday walk, at about 4.8km an hour
+export const walkMins=km=>Math.round(km*12.5);
 export function weekNote(tp,sport='Football'){const gh=(SPORTS[sport]||5)>=5.5;const hard=[1,2,3,4,5,6,0].map(d=>tp[d]==='w'||tp[d]==='c'||tp[d]==='s'||tp[d]==='g'&&gh),n=hard.filter(Boolean).length;if(n>3)return'That’s a lot of hard days. Two or three a week works best, because you get fitter while you recover.';if(hard.some((x,i)=>x&&hard[(i+1)%7]))return'Two hard days in a row. A day between them helps you recover and work harder.';if(!Object.values(tp).includes('w'))return'No weights this week. The NHS suggests strength work twice a week.';return''}
 // ---- Runs. tr: {date: {run: {min, km, e}}}
 const day=k=>{const[y,m,d]=k.split('-').map(Number);return new Date(y,m-1,d)};
