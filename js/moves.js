@@ -62,6 +62,7 @@ export const MOVES = {
  'Step-Back Burpees':'Hands on the floor or a sturdy chair, step back one foot at a time, step in, stand and reach.',
  'Cycle':'Steady effort you can keep up. An exercise bike is fine.','Cycle hard':'Push hard. Talking should be difficult.','Cycle easy':'Ease right off and get your breath back.',
  'Cycle away from home':'Steady effort you can keep up.','Cycle back home':'Same again on the way back.',
+ 'Brisk Walk':'Quick enough to warm you up and make talking a little harder. Swing your arms.','Easy Walk':'Slow right down and get your breath back.',
  'Run':'Settle into a pace you can hold.','Run fast':'Push the pace. Talking should be difficult.','Jog':'Ease off, but keep moving.','Run away from home':'Settle into a pace you can hold for the way back too.','Run back home':'Hold your pace, then finish strong.',
  'Arm Circles':'Big, slow circles forwards, then backwards halfway through.','Hip Circles':'Hands on hips, draw slow circles. Change direction halfway.',
  'Leg Swings':'Hold a wall, swing one leg forward and back. Change legs halfway.','Torso Turns':'Feet planted, turn gently side to side with loose arms.','Easy Jog on the Spot':'Light feet, just enough to feel warm.',

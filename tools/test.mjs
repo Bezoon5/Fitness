@@ -23,6 +23,14 @@ assert.equal(pack.abs.length,11);assert.equal(P.absFor(70,pack.abs).set.week,10)
 for(const rope of[true,false])for(const knees of[true,false])for(const w of[...pack.workouts,...pack.abs]){const a=C.adapt(w,{rope,knees});for(const x of a.sets?a.sets.flatMap(s=>s.items):a.items){assert.ok(MOVES[x.n],x.n);if(!rope)assert.ok(!/Rope|Whips|Slams$/.test(x.n)||['Overhead Slams','Side to Side Slams'].includes(x.n),x.n);if(knees)assert.ok(!/^(Burpees|Jump|High Knees|Run|Jog)/.test(x.n),x.n)}}
 for(const x of[...C.WARM.items,...C.COOL.items])assert.ok(MOVES[x.n],x.n);for(const k in LEVELS)assert.ok(MOVES[k],k);
 assert.deepEqual(C.timers('Bake for 15-20 minutes, then rest for 5 minutes at 180°C').map(x=>[x.label,x.secs]),[['15 to 20 min',900],['5 min',300]]);
+// your own exercise swaps
+{const all=w=>w.sets?w.sets.flatMap(s=>s.items):w.items,W=[...pack.workouts,...pack.abs],keys=[...new Set(W.flatMap(all).map(x=>C.family(x.n)))];
+ for(const rope of[true,false])for(const knees of[true,false])for(const k of keys){const o=C.options(k,{rope,swaps:{}});assert.ok(o.best.length,k);for(const to of[...o.best,...o.more.flatMap(x=>x[1]),'']){const S={rope,knees,swaps:{[k]:to}};
+  for(const w of W){const a=C.adapt(w,S),L=all(a);if(!all(w).length)continue;assert.ok(L.length);for(const x of L){assert.ok(MOVES[x.n],x.n);assert.ok(!/undefined|NaN/.test(x.q||''),x.q);if(x.key)assert.equal(x.key,k);if(!x.key&&x.n!==to)assert.notEqual(C.family(x.was||x.n),k)}assert.ok(build(a).length)}}}
+ const S={rope:true,knees:true,swaps:{Burpees:'Push Ups'}};assert.ok(W.flatMap(w=>all(C.adapt(w,S))).every(x=>!/Burpees/.test(x.n)));
+ S.swaps={Burpees:'Push Ups','Push Ups':'Plank'};const L=W.flatMap(w=>all(C.adapt(w,S)));assert.ok(L.every(x=>!/Burpees|Push Ups/.test(x.n)));
+ assert.equal(C.dose('Battle Rope Whips','Push Ups','100 reps'),'20 reps');assert.equal(C.dose('Burpees','Push Ups','5 reps'),'5 reps');assert.equal(C.dose('Burpees','Plank','10 reps'),'30 seconds');assert.equal(C.dose('Plank','Superman','As long as you can hold'),'As many as you can');assert.equal(C.dose('Leg Raises','Plank','2 sets of 10 reps'),'2 holds of 30 seconds');
+ console.log('swap amounts',[...new Set(W.flatMap(w=>all(C.adapt(w,{rope:true,swaps:{Run:'Standing Marches'}}))).filter(x=>x.key).map(x=>x.n+' '+x.q))].join(', '))}
 // go-to meals and own recipes
 {const pk=C.mix({...pack,recipes:[...pack.recipes]},[{id:'my-oats',title:'Oats',type:'snack',n:1,ing:['40g of oats','1 scoop of vanilla protein powder'],steps:['Make this the night before.']}]);const S={style:'full',skip:'',water:4,start:'2027-01-04',log:{},fav:{},plan:{3:['thai-fruit-skewers',null,null,null,null,null]},goto:{0:{id:'my-oats',days:[1,2,3,4,5,6]}}};
  for(let d=1;d<=7;d++)S.plan[d]=P.fillDay(d,S.plan[d],S,pk,[]);assert.deepEqual([1,2,3,4,5,6,7].map(d=>S.plan[d][0]==='my-oats'),[true,true,false,true,true,true,false]);
