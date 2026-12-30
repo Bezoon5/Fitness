@@ -13,7 +13,7 @@ export const I={
  minus:s('<path d="M5 12h14"/>'),plus:s('<path d="M12 5v14M5 12h14"/>'),
  vol:s('<path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5zM15.5 9a4.5 4.5 0 0 1 0 6M18 6.5a8 8 0 0 1 0 11"/>'),mute:s('<path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5zM16 9.5l5 5M21 9.5l-5 5"/>')};
 export const esc=t=>String(t??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-let tt;export const toast=m=>{const t=document.getElementById('toast');t.textContent=m;t.classList.add('on');clearTimeout(tt);tt=setTimeout(()=>t.classList.remove('on'),2600)};
+let tt;export const toast=(m,undo)=>{const t=document.getElementById('toast');t.textContent=m;if(undo){const b=document.createElement('button');b.textContent='Undo';b.onclick=()=>{t.classList.remove('on');undo()};t.append(b)}t.classList.add('on');clearTimeout(tt);tt=setTimeout(()=>t.classList.remove('on'),undo?6000:2600)};
 // Rev counter: 76 ticks over 270 degrees, one a day. The last food phase is the redline.
 export const pt=(r,a)=>[(170+r*Math.cos(a)).toFixed(1),(170+r*Math.sin(a)).toFixed(1)];
 export const ang=d=>Math.PI*(.75+1.5*(d-1)/75);
