@@ -24,7 +24,7 @@ The programme file holds the recipes, photos and workouts. **It is deliberately 
 - **Today**: six meals with times, water, abs, the week's challenge, tonight's prep for tomorrow, and an optional energy, sleep and mood check-in.
 - **Train**: guided timers with a warm-up, cool-down and voice cues, easier and harder versions, no-rope and knee-friendly swaps, and best times to beat.
 - **Food**: a one-tap planner, prep mode, step-by-step cook mode with timers, favourites, go-to meals, your own recipes, eating out, "use what I have", skipping and protein bars.
-- **Shop**: a list built from your plan, merged by product and aisle.
+- **Shop**: one list from your plan, meals you pick and your own items, with repeats added together. Send it to WhatsApp, Notes or any app, or as a picture.
 - **Progress**: streak, weekly reviews, trends, measurements and a before-and-after photo slider.
 - **Life happens**: pause for illness or holidays, or pick up where you left off after missed days.
 - **After day 76**: a lasting five days on, weekends off routine.

@@ -75,17 +75,33 @@ export function amount(t){
  return n?{n,u}:null}
 const UN={tablespoon:'tbsp',teaspoon:'tsp'},frac=n=>{const w=Math.floor(n+.001),f=n-w;const q=f<.13?'':f<.38?'¼':f<.63?'½':f<.88?'¾':'';return(f>=.88?w+1:w||(q?'':0))+q};
 export const say=(n,u)=>u==='g'||u==='ml'?`${Math.round(n)}${u}`:u==='serving'||u==='scoop'||!u?frac(n)+(u?' '+u+(n>1?'s':''):''):`${frac(n)} ${UN[u]||(u==='bunch'&&n>1?'bunches':u==='palm'?(n>1?'palms':'palm'):u+(n>1?'s':''))}`;
-export function shopping(from,to,S,pack){
- const m=new Map(),use=new Map();
- for(let d=from;d<=to;d++)(S.plan[d]||[]).forEach(id=>use.set(id,(use.get(id)||0)+1));
- use.forEach((c,id)=>{const r=pack.recipes.find(x=>x.id===id);if(!r)return;const batches=Math.ceil(c/r.n);
-  r.ingredients.forEach(i=>{const t=i.t;if(!t||/^(ice|(1 |small )?handful of ice.*|water|(good )?splash of water.*|(\d+ml|2 tablespoons) (of )?(cold |hot |boiling )?water|boil(ed|ing) water.*|spice mix)$/i.test(t))return;
-   const sm=/see (accompaniments|page)|^a small handful of coleslaw/i.test(t);const side=sm?pack.recipes.find(x=>x.type==='side'&&t.toLowerCase().replace('tzatsiki','tzatziki').includes(x.title.toLowerCase().replace(/[‘’]/g,'').split(' ').at(-1))):null;
-   const p=side?['Sides to make',side.title]:product(t)||['Everything else',t];const k=p[1].toLowerCase();
-   const e=m.get(k)||{k,t:p[1],aisle:p[0],sum:{},some:false,for:new Set()};const a=side?null:amount(t);if(a)e.sum[a.u]=(e.sum[a.u]||0)+a.n*batches;else e.some=true;e.for.add(r.title+(batches>1?` (make ${batches} batches)`:''));m.set(k,e)})});
- if(use.get('bar'))m.set('protein bars',{k:'protein bars',t:'Protein bars',aisle:N,sum:{'':use.get('bar')},some:false,for:new Set(['Snacks'])});
- m.forEach(e=>{const L=Object.entries(e.sum).map(([u,n])=>say(n,u));e.qty=L.length?L.join(' + ')+(e.some?' + a little extra':''):e.aisle==='Sides to make'?'':'a little'});
+// Bring amounts of one product into as few units as possible
+export function combine(sum,name){const s={...sum},mv=(a,b,k)=>{if(s[a]){s[b]=(s[b]||0)+s[a]*k;delete s[a]}};
+ if(/tinned/.test(name)&&!/tuna/i.test(name)){mv('g','tin',1/400);mv('','tin',1)}
+ if(s.teaspoon&&(s.tablespoon||s.teaspoon>=3)){mv('teaspoon','tablespoon',1/3)}
+ if(name==='Garlic')mv('','clove',1);
+ if(/^(Quorn|Tofu|Tempeh|Seitan|Turkey|Chicken|Ostrich|Vegan chicken|Plant-based|Salmon|Sea b|Monkfish|Tuna steak|Tinned tuna|Cod)/.test(name))mv('','palm',1);
+ const big=Object.keys(s).some(u=>!['slice','stalk','stick','teaspoon','tablespoon'].includes(u));if(big&&/^(?!.*(milk|oil|yogurt|cheese|pur|seeds|oats|flour|quinoa)).*$/i.test(name))for(const u of['slice','stalk','stick','teaspoon','tablespoon'])delete s[u];
+ // Shops sell whole lemons and whole tins, so round up once everything is added together
+ for(const u of['','tin','bunch','clove','stalk','stick'])if(s[u])s[u]=Math.ceil(s[u]-.01);
+ return s}
+const NOBUY=/^(ice|(1 |small )?handful of ice.*|water|(good )?splash of water.*|(\d+ml|2 tablespoons) (of )?(cold |hot |boiling )?water|boil(ed|ing) water.*|spice mix)$/i;
+// list: {plan: use planned days, meals: {recipe id: times to make}, items: [your own lines]}
+export function shopping(from,to,S,pack,list={plan:true,meals:{},items:[]}){
+ const m=new Map(),use=new Map(),make=new Map();
+ if(list.plan)for(let d=from;d<=to;d++)(S.plan[d]||[]).forEach(id=>use.set(id,(use.get(id)||0)+1));
+ use.forEach((c,id)=>{const r=pack.recipes.find(x=>x.id===id);if(r)make.set(r,Math.ceil(c/r.n))});
+ Object.entries(list.meals).forEach(([id,n])=>{const r=pack.recipes.find(x=>x.id===id);if(r&&n>0)make.set(r,(make.get(r)||0)+n)});
+ const add=(t,who,times)=>{if(!t||NOBUY.test(t))return;
+  const side=/see (accompaniments|page)|^a small handful of coleslaw/i.test(t)?pack.recipes.find(x=>x.type==='side'&&t.toLowerCase().replace('tzatsiki','tzatziki').includes(x.title.toLowerCase().replace(/[‘’]/g,'').split(' ').at(-1))):null;
+  const p=side?['Sides to make',side.title]:product(t)||['Everything else',t[0].toUpperCase()+t.slice(1)],k=p[1].toLowerCase(),e=m.get(k)||{k,t:p[1],aisle:p[0],sum:{},for:new Set(),raw:!side&&!product(t),some:false};
+  const a=side||e.raw?null:amount(t);if(a)e.sum[a.u]=(e.sum[a.u]||0)+a.n*times;else e.some=true;e.for.add(who+(times>1?` (make ${times} times)`:''));m.set(k,e)};
+ make.forEach((n,r)=>r.ingredients.forEach(i=>add(i.t,r.title,n)));list.items.forEach(t=>add(t,'Added by you',1));
+ if(use.get('bar'))m.set('protein bars',{k:'protein bars',t:'Protein bars',aisle:N,sum:{'':use.get('bar')},for:new Set(['Snacks'])});
+ m.forEach(e=>{const L=Object.entries(combine(e.sum,e.t)).filter(([,n])=>n>0).map(([u,n])=>say(n,u));e.qty=L.length?L.join(' + '):e.aisle==='Sides to make'||e.raw||e.for.has('Added by you')&&e.for.size===1?'':'a little'});
  return[...AISLE_ORDER,'Everything else','Sides to make'].map(a=>[a,[...m.values()].filter(e=>e.aisle===a).sort((x,y)=>x.t.localeCompare(y.t))]).filter(x=>x[1].length)}
+// Text for other apps. WhatsApp shows *words* in bold.
+export const listText=(G,wa)=>['Shopping list',...G.map(([t,L])=>[wa?`*${t}*`:t,...L.map(e=>'- '+e.t+(e.qty?', '+e.qty:''))].join('\n'))].map((x,i)=>i||!wa?x:`*${x}*`).join('\n\n');
 // A skipped slot leaves the day's total, so it neither helps nor hurts.
 export function count(l,d,water,plan=[]){const sk=i=>plan?.[i]==='skip',m=(l?.m||[]).filter((x,i)=>x&&!sk(i)).length;return{done:m+((l?.w||0)>=water*1000?1:0)+(l?.vit?1:0)+(l?.abs||l?.ch?1:0),all:9-[0,1,2,3,4,5].filter(sk).length}}
 export function score(l,d,water,plan=[]){if(!l)return 0;const c=count(l,d,water,plan);return c.done/c.all}
