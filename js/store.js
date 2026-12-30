@@ -2,7 +2,7 @@ const KEY='redline';
 export const TIMES=['07:30','10:00','12:30','15:30','18:30','21:00'];
 const nextMonday=()=>{const d=new Date();d.setDate(d.getDate()+((8-d.getDay())%7));return iso(d)};
 export const iso=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
-const fresh=()=>({v:1,start:nextMonday(),water:4,style:'full',times:[...TIMES],skip:'',log:{},plan:{},order:null,shop:{},body:[],
+const fresh=()=>({v:1,start:nextMonday(),water:4,style:'full',times:[...TIMES],skip:'',anyStage:false,bars:0,log:{},plan:{},order:null,shop:{},body:[],
  rem:{meals:false,abs:true,absTime:'07:00',ch:true,chTime:'17:30',chDays:[1,3,5,0],water:false,photo:true,vit:false},alerts:false});
 export let S=fresh();
 try{const x=JSON.parse(localStorage.getItem(KEY));if(x&&x.v){const f=fresh();S={...f,...x,rem:{...f.rem,...x.rem}}}}catch{}
