@@ -1,4 +1,5 @@
 // Pure programme logic: no DOM, so it can be tested in Node.
+import {typeAt} from './train.js';
 export const DAYS=76;
 export const SLOTS={full:['snack','snack','meal','meal','meal','snack'],shake:['shake','snack','meal','shake','meal','snack']};
 // Pauses push every later day back: {day: first day affected, n: days off}
@@ -126,8 +127,8 @@ export function ics(S,pack,from=1){
   if(R.water)['11:00','14:00','17:00','20:00'].forEach((t,i)=>ev('water'+i+z,a,t,`Water: aim for ${+(S.water*[.3,.55,.8,1][i]).toFixed(1)} litres by now`,5,daily));
   if(R.abs){const s=a%2?a+1:a,c=Math.floor((Math.min(74,a+n-1)-s)/2)+1;if(c>0)ev('abs'+z,s,R.absTime,'Abs workout',15,`FREQ=DAILY;INTERVAL=2;COUNT=${c}`)}});
  for(let d=from;d<=DAYS;d++){const dt=dateOf(S.start,d);
-  if(R.ch&&R.chDays.includes(dt.getDay())&&challengeNo(d)){const w=pack.workouts.find(x=>x.id===(S.order||pack.order)[challengeNo(d)-1]);ev('ch'+d,d,R.chTime,`Challenge ${challengeNo(d)}: ${w.name}`,30)}
-  const ty=S.tp?.[dt.getDay()];if(R.ch&&ty==='w')ev('hi'+d,d,R.chTime,'Weights HIIT, 20 minutes',20);if(R.ch&&ty==='g')ev('spo'+d,d,S.sport?.t||'18:00',S.sport?.n||'Sport',S.sport?.min||40);if(R.ch&&ty==='s')ev('spd'+d,d,R.chTime,'Speed run, 20 minutes',20);if(R.ch&&ty==='r')ev('run'+d,d,R.chTime,'Run',60);
+  const ty=S.tp?typeAt(S,dt):'';if(R.ch&&R.chDays.includes(dt.getDay())&&challengeNo(d)&&(!S.tp||ty==='c'||S.tp[dt.getDay()]!=='c')){const w=pack.workouts.find(x=>x.id===(S.order||pack.order)[challengeNo(d)-1]);ev('ch'+d,d,R.chTime,`Challenge ${challengeNo(d)}: ${w.name}`,30)}
+  if(R.ch&&ty==='w')ev('hi'+d,d,R.chTime,'Weights HIIT, 20 minutes',20);if(R.ch&&ty==='g')ev('spo'+d,d,S.sport?.t||'18:00',S.sport?.n||'Sport',S.sport?.min||40);if(R.ch&&ty==='s')ev('spd'+d,d,R.chTime,'Speed run, 20 minutes',20);if(R.ch&&ty==='r')ev('run'+d,d,R.chTime,'Run',60);
   if(R.photo&&isPhoto(d))ev('photo'+d,d,'07:15','Progress photo day',5)}
  L.push('END:VCALENDAR');return L.join('\r\n')+'\r\n'}
 export const alarmCount=t=>(t.match(/BEGIN:VEVENT/g)||[]).length;

@@ -34,6 +34,27 @@ export const at=(t10,km)=>t10*Math.pow(km/10,1.06);// the usual race-time formul
 export const paces=(t10,goal)=>{const r=t10/10;return{easy:[r+.9,r+1.5],race:r,goal:goal/10,five:at(t10,5)/5,fast:at(t10,5)/5-.2}};
 export const say=p=>{const s=Math.round(p*60);return`${Math.floor(s/60)}:${String(s%60).padStart(2,'0')}`};
 export const est10=r=>r.km>=4.8&&r.min?r.min*Math.pow(10/r.km,1.06):0;
+// ---- Eight weeks to a faster 5km: one fast run and one easy run a week.
+// p: {start: a Monday, f: fast day, e: easy day, base: tested 5km, to: goal, own: goal typed by hand, end: last test}
+// f: [repeats, seconds fast, seconds jogging, minutes a km added to goal pace]. e: easy km. st: km of it a bit quicker, at the end
+export const K5=[{t:'Find your starting point',f:0,e:6},{t:'Short and quick',f:[6,120,90,-.15],e:7},{t:'Stretch it out',f:[5,180,120,0],e:8,st:2},{t:'Lighter week',f:[8,60,60,-.15],e:6},{t:'Hold the pace',f:[4,240,120,0],e:8},{t:'The big week',f:[5,240,120,0],e:8,st:3},{t:'Long and strong',f:[3,360,180,.07],e:6},{t:'Test week',f:[5,60,90,0],e:0}];
+export const k5Week=(p,date)=>p?Math.floor(Math.round((new Date(date.getFullYear(),date.getMonth(),date.getDate())-day(p.start))/864e5)/7)+1:0;
+const live=k=>k>=1&&k<=8,ix=d=>(d+6)%7;
+// Studies of recreational runners tend to find 2 to 3% in this sort of time
+export const k5Goal=b=>Math.round(b*.97*12)/12;
+// What a date asks for, with the 5km plan laid over the usual week. Two easy days before the last test
+export function typeAt(S,date){const b=typeOf(S.tp,date),p=S.k5,k=k5Week(p,date),w=date.getDay();if(!live(k))return b;if(w===p.f||w===p.e)return'r';if(b==='r'||b==='s')return'x';const g=ix(p.e)-ix(w);return k===8&&(b==='w'||b==='c')&&g>0&&g<=2?'x':b}
+export const k5Tp=(tp,p)=>{const o={};for(const d in tp)if(tp[d]!=='r'&&tp[d]!=='s')o[d]=tp[d];o[p.f]='s';o[p.e]='r';return o};
+const mn=s=>s===60?'1 minute':s%60?`${s} seconds`:`${s/60} minutes`;
+// o: {t10, tr, recent, tough}. tough: the last fast run was hard, so do one repeat fewer
+export function k5Run(p,k,fast,o,now=new Date()){const P=paces(o.t10,o.t10),mid=(P.easy[0]+P.easy[1])/2,E=`${say(P.easy[0])} to ${say(P.easy[1])} a km`,W=K5[k-1],b=p.base||at(o.t10,5),to=p.to||k5Goal(b),x=fast?W.f:W.e;
+ if(!x){const q=(k===8?to:b)/5;return{kind:'test',wk:k,name:'5km test',km:5,why:k===8?'This is what you’ve been training for.':'Sets every pace in the plan, so give it a proper go.',parts:[{km:5,p:q,t:'Fast but even',s:`about ${say(q)} a km`}],min:Math.round(q*5)}}
+ if(fast){const n=Math.max(3,x[0]-(o.tough?1:0)),pc=to/5+x[3],T0=600+300+n*x[1]+(n-1)*x[2];return{kind:'fast',wk:k,reps:n,on:x[1],off:x[2],pace:pc,tough:!!o.tough&&n<x[0],name:`${n} × ${mn(x[1])} fast`,min:Math.round(T0/60),km:Math.round((900/60/mid+n*x[1]/60/pc+(n-1)*x[2]/60/(mid+1))*2)/2,why:k===8?'Short and sharp, to wake your legs up for the test.':x[1]<=120?'Quick legs without wearing you out.':x[1]>=360?'Long efforts, so 5km pace starts to feel normal.':'Time at your goal pace is what makes it stick.',say:`About ${say(pc)} a km, jogging ${mn(x[2])} in between.`,parts:[]}}
+ const cap=runCap(o.tr,o.recent,mid,now),km=Math.max(3,Math.floor(Math.min(x,cap)*2+.001)/2),st=W.st&&km>=W.st+3?W.st:0,sp=b/5+.3;
+ return{kind:'easy',wk:k,name:st?'Easy run, strong finish':'Easy run',km,limited:km<x,why:st?'Mostly easy, then finish a bit quicker, but not flat out.':'Slow enough to chat. This is what lets you go fast on the fast day.',parts:[{km:km-st,p:mid,t:'Easy',s:E},...(st?[{km:st,p:sp,t:'Steady',s:`about ${say(sp)} a km`}]:[])],min:Math.round((km-st)*mid+st*sp)}}
+export const k5Session=r=>({id:'k5',name:r.name,mode:'interval',items:[{n:'Jog',q:'',secs:600},...Array.from({length:r.reps},(_,i)=>[{n:'Run fast',q:`${i+1} of ${r.reps}, about ${say(r.pace)} a km`,secs:r.on},...(i<r.reps-1?[{n:'Jog',q:'',secs:r.off}]:[])]).flat(),{n:'Jog',q:'',secs:300}]});
+// No further than 10% past your longest in the last 30 days
+export function runCap(tr,recent,mid,now){const in30=k=>{const a=(now-day(k))/864e5;return a>=0&&a<31},big=Math.max(0,...runs(tr).filter(r=>!r.sp&&day(r.k)<=now&&in30(r.k)).map(r=>kmOf(r,mid)),recent&&in30(recent.on)?recent.km:0);return big?Math.max(big+.5,big*1.1):4}
 const kmOf=(r,p)=>r.km||r.min/p;
 // Runs come round in fours: easy, goal pace, long, light. Every other light one is a 5km test.
 // o: {t10, goal, max, recent: {km, on}}. No run goes more than 10% past your longest in the last 30 days.
@@ -47,7 +68,7 @@ export function nextRun(tr,o,now=new Date()){const P=paces(o.t10,o.goal),mid=(P.
  return mk('easy','Easy run',Math.max(5,o.max-2),'Most of your running should feel like this.',easy)}
 // Twenty minutes of one-minute bursts
 export const speed=()=>({id:'speed',name:'Speed run',mode:'interval',items:[{n:'Jog',q:'',secs:240},...Array.from({length:6},()=>[{n:'Run fast',q:'',secs:60},{n:'Jog',q:'',secs:60}]).flat(),{n:'Jog',q:'',secs:240}]});
-export const pace=r=>r.km?`${Math.floor(r.min/r.km)}:${String(Math.round(r.min/r.km%1*60)%60).padStart(2,'0')} a km`:'';
+export const pace=r=>r.km?`${say(r.min/r.km)} a km`:'';
 // ---- Target. a: {k, from, to, start, end}
 export const AIMS={k10:['10km time','minutes',-1],run:['Run without stopping','minutes',1],push:['Push ups in one go','push ups',1],kg:['Weight','kg',-1],cm:['Waist','cm',-1]};
 export function aimState(a,now,at=new Date()){const s=day(a.start),e=day(a.end),T=Math.max(1,(e-s)/864e5),t=Math.min(T,Math.max(0,(at-s)/864e5)),span=a.to-a.from,line=x=>a.from+span*Math.min(1,x/T),done=span===0?1:(now-a.from)/span,want=line(t),r=v=>a.k==='kg'||a.k==='cm'||a.k==='k10'?Math.round(v*10)/10:Math.round(v);
