@@ -23,6 +23,14 @@ assert.equal(pack.abs.length,11);assert.equal(P.absFor(70,pack.abs).set.week,10)
 for(const rope of[true,false])for(const knees of[true,false])for(const w of[...pack.workouts,...pack.abs]){const a=C.adapt(w,{rope,knees});for(const x of a.sets?a.sets.flatMap(s=>s.items):a.items){assert.ok(MOVES[x.n],x.n);if(!rope)assert.ok(!/Rope|Whips|Slams$/.test(x.n)||['Overhead Slams','Side to Side Slams'].includes(x.n),x.n);if(knees)assert.ok(!/^(Burpees|Jump|High Knees|Run|Jog)/.test(x.n),x.n)}}
 for(const x of[...C.WARM.items,...C.COOL.items])assert.ok(MOVES[x.n],x.n);for(const k in LEVELS)assert.ok(MOVES[k],k);
 assert.deepEqual(C.timers('Bake for 15-20 minutes, then rest for 5 minutes at 180°C').map(x=>[x.label,x.secs]),[['15 to 20 min',900],['5 min',300]]);
+// 5km plan
+{const T=await import('../js/train.js'),p={start:'2027-01-04',f:4,e:0,base:0,to:0},S={tp:{...T.WEEK},k5:p},D=(k,w)=>new Date(2027,0,4+(k-1)*7+(w+6)%7),o={t10:62,tr:{},recent:{km:7,on:'2027-01-03'}},R=(k,f,x={})=>T.k5Run({...p,...x.p},k,f,{...o,...x.o},D(k,f?4:0));
+ assert.deepEqual([T.k5Week(p,D(1,1)),T.k5Week(p,D(1,0)),T.k5Week(p,D(8,0)),T.k5Week(p,new Date(2027,0,3)),T.k5Week(p,new Date(2027,2,1)),T.k5Week({start:'2027-03-22'},new Date(2027,3,1,23))],[1,1,8,0,9,2]);
+ assert.deepEqual([2,4,6,0].map(w=>T.typeAt(S,D(3,w))),['g','r','w','r']);assert.equal(T.typeAt(S,D(8,6)),'x');assert.equal(T.typeAt(S,new Date(2027,2,4)),'w');assert.equal(T.typeAt({...S,k5:null},D(3,4)),'w');
+ assert.equal(R(1,true).kind,'test');assert.equal(R(8,false).kind,'test');assert.equal(R(2,false).km,7);assert.equal(R(3,false).km,7.5);
+ for(let k=2;k<=8;k++){const r=R(k,true),n=build(T.k5Session(r)).reduce((a,x)=>a+x.secs,0);assert.equal(Math.round(n/60),r.min);assert.ok(r.min<=45&&r.pace<6&&r.pace>5.4,JSON.stringify(r));assert.equal(build(C.adapt(T.k5Session(r),{swaps:{},rope:true,knees:false})).filter(x=>x.n==='Run fast').length,r.reps)}
+ assert.equal(R(5,true,{o:{tough:true}}).reps,3);assert.equal(T.say(R(5,true,{p:{base:28.5,to:T.k5Goal(28.5)}}).pace),'5:32');assert.equal(T.weekNote(T.k5Tp(T.WEEK,p)),'');
+ const e=R(3,false,{p:{base:28.5}});assert.ok(Math.abs(e.parts.reduce((a,x)=>a+x.km,0)-e.km)<.01);assert.equal(T.pace({min:35.999,km:6}),'6:00 a km');console.log('5km plan:',[1,2,3,4,5,6,7,8].map(k=>R(k,true).name+' '+T.say(R(k,true).pace||0)+' ('+R(k,true).min+') + '+R(k,false).km).join(' | '))}
 // brand
 {const B=await import('../js/brand.js'),L=new Set(Array.from({length:40},(_,i)=>B.quip(i-5)));assert.ok(L.size>=8&&!L.has(undefined));assert.ok(B.logo().includes('FitLife Crisis'))}
 // kinds of movement
